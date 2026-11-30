@@ -2,6 +2,7 @@
 
 import type { PoliticsState } from './politics';
 import type { FiscalState } from './taxes';
+import type { InventoryState } from './inventory';
 
 export type SegmentId =
   | 'tecnologia'
@@ -277,6 +278,8 @@ export interface DayResult {
   unitsSold: number;
   orders: number;
   unmetOrders: number;
+  /** Vendas perdidas por falta de estoque. */
+  stockLost?: number;
   newCustomers: number;
   newFromCampaigns: number;
   newFromOrganic: number;
@@ -377,6 +380,8 @@ export interface GameState {
   fiscal?: FiscalState;
   /** Prefeitura e eleições (partidas antigas ganham na primeira carga). */
   politics?: PoliticsState;
+  /** Estoque e compras (partidas antigas começam na reposição automática). */
+  inventory?: InventoryState;
 }
 
 export interface SetupDraft {

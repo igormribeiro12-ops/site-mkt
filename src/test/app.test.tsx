@@ -437,3 +437,20 @@ describe('prefeitura', () => {
     expect(screen.getByText('Você já votou')).toBeInTheDocument();
   });
 });
+
+describe('estoque', () => {
+  it('troca para compras planejadas e faz um pedido a um fornecedor', async () => {
+    const user = setup();
+    seed({ ...readyGame(), cash: 30_000 });
+    await continueGame(user);
+    act(() => patchUi({ panel: 'computer', computerApp: 'estoque' }));
+    await user.click(await screen.findByRole('button', { name: 'Compras planejadas' }));
+    expect(game().inventory?.auto).toBe(false);
+    const cash = game().cash;
+    const row = screen.getByTestId('source-local');
+    await user.click(within(row).getAllByRole('button')[1]);
+    expect(game().cash).toBeLessThan(cash);
+    expect(game().inventory?.orders).toHaveLength(1);
+    expect(screen.getByText(/un\. de /)).toBeInTheDocument();
+  });
+});

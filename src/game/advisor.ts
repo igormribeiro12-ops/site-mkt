@@ -71,7 +71,8 @@ interface Projection {
 }
 
 function project(state: GameState): Projection {
-  let s = state;
+  // Projeta como se a reposição de estoque fosse automática (sem falta de produto).
+  let s: GameState = state.inventory ? { ...state, inventory: { ...state.inventory, auto: true } } : state;
   let profit = 0;
   let revenue = 0;
   let unmet = 0;

@@ -61,6 +61,7 @@ export function DayReceipt() {
   const net = day.revenue - day.totalCosts;
   const ticket = day.unitsSold > 0 ? day.revenue / day.unitsSold : 0;
   const lost = day.unmetOrders > 0.5 ? day.unmetOrders * ticket : 0;
+  const outOfStock = (day.stockLost ?? 0) > 0.5;
   const lines = costLines(day.costs);
   const acc = state.world.monthAcc;
   const monthNet = acc ? acc.revenue - acc.totalCosts : net;
@@ -71,6 +72,7 @@ export function DayReceipt() {
   if (state.cash < 0) advice = 'O caixa está no cheque especial e pagando juros. Corte gastos ou venda mais, rápido!';
   else if (net < 0 && runway !== null && runway < 8) advice = `Dia no vermelho. Nesse ritmo, o caixa cobre só ~${num(runway)} dias de despesas.`;
   else if (net < 0) advice = 'Dia no vermelho: as despesas foram maiores que as vendas.';
+  else if (lost > 0 && outOfStock) advice = `Faltou mercadoria: ${num(day.stockLost ?? 0)} clientes foram embora sem comprar. Reponha o estoque!`;
   else if (lost > 0) advice = `Bom dia, mas ${num(day.unmetOrders)} clientes foram embora sem comprar. Falta capacidade!`;
   else advice = monthNet >= 0 ? `Dia no azul! O mês está ${money(monthNet)} positivo até agora.` : 'Dia no azul! Continue assim para recuperar o mês.';
 
@@ -115,7 +117,7 @@ export function DayReceipt() {
         </div>
         {lost > 0 && (
           <div className="receipt-line flex justify-between text-[10px] text-amber-700" style={delay()}>
-            <span>Vendas perdidas (sem capacidade)</span>
+            <span>Vendas perdidas ({outOfStock ? 'sem estoque' : 'sem capacidade'})</span>
             <span>{money(lost)}</span>
           </div>
         )}

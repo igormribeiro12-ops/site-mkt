@@ -1,6 +1,6 @@
 import { getSegment } from '../game/data';
 import { DEFAULT_AVATAR } from '../game/engine';
-import { DEFAULT_HOME_CITY } from '../game/geo';
+import { FEATURED_CITY } from '../game/geo';
 import { migrateGame } from '../game/migrate';
 import type { GameState, SetupDraft } from '../game/types';
 
@@ -25,7 +25,7 @@ export function emptyDraft(): SetupDraft {
     structure: 'home',
     productTier: 'bom',
     price: null,
-    homeCity: DEFAULT_HOME_CITY,
+    homeCity: FEATURED_CITY,
   };
 }
 

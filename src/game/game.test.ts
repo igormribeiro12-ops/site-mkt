@@ -12,6 +12,7 @@ import { BRANCH_RAMP_MONTHS, LEVELS, MONTH_LIMIT, REGION_FEE, SEGMENTS, STARTING
 import {
   advanceMonth,
   buyFurniture,
+  buyStock,
   closeBranch,
   computeLevel,
   meetsLevel,
@@ -42,7 +43,8 @@ import { EVENTS, isChoiceAvailable, rollEvent } from './events';
 import { computeScore } from './scoring';
 import { costIndex, effectiveQuality, estimateCampaign, marketPrice, plannedCosts, simulateMonth, unitCost } from './simulation';
 import { TAX_RULES, fileDeclaration, fileHonestly, fiscalDebt, fiscalOf, isFiscalRegular, payTaxDebt, taxComposition, taxRate } from './taxes';
-import { marketSize, totalDebt } from './simulation';
+import { marketSize, simulateDay, totalDebt } from './simulation';
+import { emptyInventory, inventoryOf, orderTotal, setAutoPurchasing, sourceUnitCost, supplyIndex, supplySources } from './inventory';
 import { CAMPAIGN_MONTHS, ELECTION_EVERY, budgetFor, castVote, getPolicy, policyModifier, politicsOf } from './politics';
 import type { GameState } from './types';
 
@@ -683,5 +685,83 @@ describe('prefeitura e eleições', () => {
     for (let i = 0; i < 4; i++) s = advanceMonth(handleAnyEvent(s)).state;
     expect(fiscalOf(s).debts.every((d) => s.month - 1 - d.month < TAX_RULES.seizureMonths)).toBe(true);
     expect(s.decisions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('estoque, fornecedores e Canaã dos Carajás', () => {
+  const inCanaa = (segment: GameState['company']['segment'] = 'comercio') => ({ ...createGame(draft(segment, 'normal', { homeCity: 'canaa-dos-carajas' }), 42), cash: 30_000 });
+  const withSales = (s: GameState) => {
+    const r = saveCampaign(s, { channel: 'instagram', objective: 'sales', budget: 1500 });
+    if (!r.ok) throw new Error(r.error);
+    return r.state;
+  };
+
+  it('Canaã dos Carajás, Parauapebas e Marabá estão no mapa do Pará', () => {
+    for (const id of ['canaa-dos-carajas', 'parauapebas', 'maraba']) expect(getCity(id)?.uf).toBe('PA');
+    expect(getCity('canaa-dos-carajas')!.pop).toBeCloseTo(0.077, 3);
+  });
+
+  it('de Canaã, os fornecedores ficam na cidade, em Belém e em São Paulo; longe é mais barato, mas tem frete e demora', () => {
+    const s = inCanaa();
+    const [local, estadual, nacional] = supplySources(s);
+    expect(local.city.id).toBe('canaa-dos-carajas');
+    expect(estadual.city.id).toBe('belem');
+    expect(nacional.city.id).toBe('sao-paulo');
+    expect(sourceUnitCost(10, nacional)).toBeLessThan(sourceUnitCost(10, local));
+    expect(nacional.leadDays).toBeGreaterThan(estadual.leadDays);
+    expect(orderTotal(10, nacional, 5)).toBeGreaterThan(orderTotal(10, local, 5));
+  });
+
+  it('a reposição automática é o padrão e não deixa faltar produto', () => {
+    const s = withSales(inCanaa());
+    expect(inventoryOf(s).auto).toBe(true);
+    const r = simulateMonth(s).state;
+    expect(inventoryOf(r).lostThisMonth).toBe(0);
+  });
+
+  it('nas compras planejadas, sem estoque não há venda', () => {
+    const s = withSales(inCanaa());
+    const manual = setAutoPurchasing(s, false);
+    if (!manual.ok) throw new Error(manual.error);
+    const auto = simulateMonth(s, { noNoise: true }).report;
+    const empty = simulateMonth(manual.state, { noNoise: true });
+    expect(empty.report.unitsSold).toBe(0);
+    expect(auto.unitsSold).toBeGreaterThan(0);
+    expect(empty.report.unmetOrders).toBeGreaterThan(0);
+  });
+
+  it('o pedido é pago na hora, chega no prazo e o estoque usado não sai do caixa de novo', () => {
+    const s = withSales(inCanaa());
+    const manual = setAutoPurchasing(s, false);
+    if (!manual.ok) throw new Error(manual.error);
+    const bought = buyStock(manual.state, 'local', 200);
+    if (!bought.ok) throw new Error(bought.error);
+    expect(bought.state.cash).toBeLessThan(manual.state.cash);
+    expect(inventoryOf(bought.state).orders).toHaveLength(1);
+    // dia seguinte: a entrega chega
+    const next = { ...bought.state, world: { ...bought.state.world, day: bought.state.world.day + 1 } };
+    const day = simulateDay(next, { noNoise: true });
+    const inv = inventoryOf(day.state);
+    expect(inv.orders).toHaveLength(0);
+    expect(inv.units).toBeLessThan(200);
+    expect(day.day.unitsSold).toBeGreaterThan(0);
+    // o caixa só perde despesas do dia (o custo da mercadoria já tinha sido pago)
+    const cashDelta = day.state.cash - next.cash;
+    expect(cashDelta).toBeCloseTo(day.day.revenue - (day.day.totalCosts - day.day.costs.variable) + day.day.costs.taxes, 0);
+  });
+
+  it('o depósito tem limite e o preço de compra oscila com o mercado', () => {
+    const s = inCanaa();
+    expect(buyStock(s, 'local', 1_000_000).ok).toBe(false);
+    const idx = Array.from({ length: 12 }, (_, i) => supplyIndex(s, i + 1));
+    expect(Math.max(...idx) - Math.min(...idx)).toBeGreaterThan(0.04);
+    expect(Math.max(...idx)).toBeLessThan(1.07);
+  });
+
+  it('perecíveis estragam parados no estoque', () => {
+    const s = { ...inCanaa('lanchonete'), inventory: { ...emptyInventory(), auto: false, units: 100, avgCost: 5 } };
+    const r = simulateDay(s, { noNoise: true });
+    expect(inventoryOf(r.state).units).toBeLessThan(100);
+    expect(r.day.costs.variable).toBeGreaterThan(0);
   });
 });

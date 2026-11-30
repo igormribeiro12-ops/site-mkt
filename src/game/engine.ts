@@ -46,9 +46,11 @@ import { completeMissions, isUnlocked, type MissionDef } from './missions';
 import { rngFor } from './rng';
 import { emptyFiscal, isFiscalRegular } from './taxes';
 import { initialPolitics } from './politics';
+import { type SourceTier, emptyInventory, placeOrder } from './inventory';
 import {
   DAYS_PER_MONTH,
   addDay,
+  capacity,
   closeMonth,
   creditScale,
   debtLimit,
@@ -57,6 +59,7 @@ import {
   simulateDay,
   simulateMonth,
   totalDebt,
+  unitCost,
   type BaseReport,
 } from './simulation';
 import type {
@@ -210,7 +213,7 @@ export function createGame(d: SetupDraft, seed = newSeed()): GameState {
     unseenReport: false,
   };
   // A prefeitura já tem um governo no começo da partida; o primeiro mês de impostos começa zerado.
-  const withCity: GameState = { ...state, fiscal: emptyFiscal(), politics: initialPolitics(state) };
+  const withCity: GameState = { ...state, fiscal: emptyFiscal(), politics: initialPolitics(state), inventory: emptyInventory() };
   // A primeira missão ("Crie sua primeira empresa") é cumprida ao abrir a empresa.
   const opened = completeMissions(withCity).state;
   return log(
@@ -618,6 +621,11 @@ export function loanLimit(state: GameState): number {
 
 export function loanPayment(amount: number, rate: number, months = 12): number {
   return (amount * rate) / (1 - (1 + rate) ** -months);
+}
+
+/** Compra de estoque: o custo vem do fornecedor local de hoje e o depósito cabe 2,5 meses de produção. */
+export function buyStock(state: GameState, tier: SourceTier, units: number): ActionResult {
+  return placeOrder(state, tier, units, unitCost(state), capacity(state), createId('pedido'));
 }
 
 export function takeLoan(state: GameState, amount: number): ActionResult {
