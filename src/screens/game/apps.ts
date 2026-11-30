@@ -1,8 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
-import { BrainCircuit, Factory, Globe2, LayoutDashboard, MapPinned, Megaphone, ShoppingCart, Trophy, Users, Wallet, Receipt } from 'lucide-react';
+import { BrainCircuit, Factory, Globe2, LayoutDashboard, MapPinned, Megaphone, ShoppingCart, Trophy, Users, Wallet, Receipt, Landmark } from 'lucide-react';
 
 /** Aplicativos do computador da empresa (sistema de gestão). */
-export type TabId = 'painel' | 'consultor' | 'mercado' | 'marketing' | 'vendas' | 'produto' | 'equipe' | 'expansao' | 'financas' | 'impostos' | 'conquistas';
+export type TabId = 'painel' | 'consultor' | 'mercado' | 'marketing' | 'vendas' | 'produto' | 'equipe' | 'expansao' | 'financas' | 'impostos' | 'prefeitura' | 'conquistas';
 
 export const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: 'painel', label: 'Painel', icon: LayoutDashboard },
@@ -15,6 +15,7 @@ export const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: 'expansao', label: 'Mapa do Brasil', icon: MapPinned },
   { id: 'financas', label: 'Finanças', icon: Wallet },
   { id: 'impostos', label: 'Impostos', icon: Receipt },
+  { id: 'prefeitura', label: 'Prefeitura', icon: Landmark },
   { id: 'conquistas', label: 'Conquistas', icon: Trophy },
 ];
 

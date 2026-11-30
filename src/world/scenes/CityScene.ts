@@ -19,6 +19,7 @@ import { hashRandom } from '../art/draw';
 import { T } from '../art/furnitureArt';
 import { EV, bus } from '../bus';
 import { sfx } from '../sound';
+import { politicsOf } from '../../game/politics';
 import { CLOSE, isBusinessHours, lightingAt } from '../clock';
 import { planCustomers } from '../customerPlan';
 import { remainingDayFraction, tickClock } from '../dayCycle';
@@ -62,6 +63,7 @@ const LOTS: Lot[] = [
   { id: 'hq', x: 1, w: 5, band: 1 },
   { id: 'banco', x: 7, w: 4, band: 1 },
   { id: 'grafica', x: 11, w: 3, band: 1 },
+  { id: 'prefeitura', x: 14, w: 4, band: 1 },
   { id: 'agencia', x: 18, w: 4, band: 1 },
   { id: 'moveis', x: 23, w: 4, band: 1 },
   { id: 'imobiliaria', x: 28, w: 3, band: 1 },
@@ -340,6 +342,8 @@ export class CityScene extends Phaser.Scene {
         return { w: lot.w, floors: 2, wall: '#e2e8f0', roof: '#334155', sign: 'Banco do Bairro', signColor: '#1d4ed8', icon: 'bank', doorCol: 1 };
       case 'grafica':
         return { w: lot.w, floors: 1, wall: '#fde68a', roof: '#92400e', awning: '#f97316', sign: 'Gráfica Rápida', signColor: '#ea580c', icon: 'print', doorCol: 1 };
+      case 'prefeitura':
+        return { w: lot.w, floors: 2, wall: '#f5f0e1', roof: '#14532d', sign: 'Prefeitura', signColor: '#166534', icon: 'flag', doorCol: 2 };
       case 'agencia':
         return { w: lot.w, floors: 2, wall: '#fbcfe8', roof: '#831843', sign: 'Agência Criativa', signColor: '#db2777', icon: 'megaphone', doorCol: 1 };
       case 'moveis':
@@ -424,6 +428,24 @@ export class CityScene extends Phaser.Scene {
         ];
       case 'grafica':
         return [{ label: 'Imprimir e distribuir panfletos (R$ 300)', run: () => doQuickAction('panfletos') }];
+      case 'prefeitura':
+        return [
+          { label: 'Ver o governo e as eleições', run: () => patchUi({ panel: 'computer', computerApp: 'prefeitura' }) },
+          {
+            label: 'Falar com a recepção',
+            run: () => {
+              const p = politicsOf(s());
+              say(
+                'Recepcionista',
+                p.election
+                  ? `Estamos em campanha! A apuração é no fim do mês ${p.election.month}. As propostas dos candidatos estão no painel da prefeitura.`
+                  : `O governo de ${p.mandate.mayor.name} (${p.mandate.mayor.partyShort}) vai até o mês ${p.mandate.endMonth}. A próxima campanha começa no mês ${p.mandate.endMonth - 2}.`,
+                'Prefeitura',
+              );
+            },
+          },
+          { label: 'Ver impostos da empresa', run: () => patchUi({ panel: 'computer', computerApp: 'impostos' }) },
+        ];
       case 'agencia':
         return [
           { label: 'Planejar campanhas de marketing', run: () => patchUi({ panel: 'marketing' }) },

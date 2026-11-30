@@ -25,6 +25,7 @@ import { branchesMonthlyCost, expansionCompetition, marketReach, presentStates, 
 import { clamp } from './format';
 import { furnitureTotals } from './furniture';
 import { rngFor } from './rng';
+import { closePoliticsMonth, policyModifier } from './politics';
 import { accrueTax, closeFiscalMonth, fiscalDebt, taxRate } from './taxes';
 import type {
   Campaign,
@@ -41,8 +42,9 @@ import type {
 export const DAYS_PER_MONTH = 10;
 const DT = 1 / DAYS_PER_MONTH;
 
+/** Efeitos temporários (eventos) somados às políticas da prefeitura. */
 export function modifierTotal(state: GameState, kind: ModifierKind): number {
-  return state.modifiers.filter((m) => m.kind === kind).reduce((sum, m) => sum + m.value, 0);
+  return state.modifiers.filter((m) => m.kind === kind).reduce((sum, m) => sum + m.value, 0) + policyModifier(state, kind);
 }
 
 export function employeeCount(state: GameState): number {
@@ -520,7 +522,9 @@ export function addDay(acc: DayResult | null, d: DayResult): DayResult {
 export type BaseReport = Omit<MonthReport, 'insights' | 'concept' | 'achievements' | 'levelUp' | 'goal'>;
 
 /** Fecha o mês: parcelas de empréstimos, efeitos temporários e relatório. */
-export function closeMonth(state: GameState, acc: DayResult, cashStart: number): { state: GameState; report: BaseReport } {
+export function closeMonth(before: GameState, acc: DayResult, cashStart: number): { state: GameState; report: BaseReport } {
+  // Impostos (multas, dívida ativa) e prefeitura (eleições) fecham antes do caixa do mês.
+  const state = closePoliticsMonth(closeFiscalMonth(before, before.month), before.month);
   const diff = getDifficulty(state.player.difficulty);
   let loanInterest = 0;
   let principalPaid = 0;
@@ -546,7 +550,7 @@ export function closeMonth(state: GameState, acc: DayResult, cashStart: number):
   const modifiers = state.modifiers.map((m) => ({ ...m, monthsLeft: m.monthsLeft - 1 })).filter((m) => m.monthsLeft > 0);
 
   const next: GameState = {
-    ...closeFiscalMonth(state, state.month),
+    ...state,
     cash: cashEnd,
     loans,
     modifiers,

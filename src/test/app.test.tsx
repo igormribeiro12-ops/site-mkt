@@ -5,10 +5,11 @@ import { App } from '../App';
 import { advanceMonth, createGame } from '../game/engine';
 import type { GameState } from '../game/types';
 import { SAVE_KEY } from '../state/storage';
-import { gameStore, uiStore } from '../state/store';
+import { gameStore, patchUi, uiStore } from '../state/store';
 import { closeBusinessDay } from '../world/dayCycle';
 import { openEventDialog } from '../world/actions';
-import { fiscalOf } from '../game/taxes';
+import { fileHonestly, fiscalOf } from '../game/taxes';
+import { politicsOf } from '../game/politics';
 import { balanced, draft, play } from './bots';
 
 // O cenário 2D (Phaser) não roda no jsdom: troca por um quadro vazio.
@@ -411,5 +412,28 @@ describe('impostos', () => {
     expect(game().cash).toBeCloseTo(cash - 400, 2);
     expect(fiscalOf(game()).open).toBeNull();
     expect(screen.getByText('Histórico de declarações')).toBeInTheDocument();
+  });
+});
+
+describe('prefeitura', () => {
+  it('mostra o governo, os candidatos, o debate e registra o voto', async () => {
+    const user = setup();
+    let s: GameState = { ...readyGame(), cash: 50_000 };
+    for (let i = 0; i < 9; i++) {
+      s = advanceMonth(s).state;
+      if (s.pendingEvent) s = { ...s, pendingEvent: null };
+      s = fileHonestly(s);
+    }
+    seed({ ...s, unseenReport: false });
+    await continueGame(user);
+    act(() => patchUi({ panel: 'computer', computerApp: 'prefeitura' }));
+    expect(await screen.findByRole('heading', { name: /Prefeitura de/ })).toBeInTheDocument();
+    const cards = screen.getAllByTestId('candidate');
+    expect(cards).toHaveLength(3);
+    await user.click(screen.getByRole('button', { name: 'Assistir ao debate' }));
+    expect(screen.getByTestId('debate')).toHaveTextContent('Minha prioridade');
+    await user.click(within(cards[1]).getByRole('button', { name: 'Votar' }));
+    expect(politicsOf(game()).election?.playerVote).toBeTruthy();
+    expect(screen.getByText('Você já votou')).toBeInTheDocument();
   });
 });

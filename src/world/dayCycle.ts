@@ -10,6 +10,7 @@ import { notifyMissions } from './actions';
 import { EV, bus, toast } from './bus';
 import { noteDayClose } from '../state/ledger';
 import { takeNotices } from '../game/taxes';
+import { takePoliticsNotices } from '../game/politics';
 import { sfx } from './sound';
 
 export interface TickResult {
@@ -48,7 +49,8 @@ export function closeBusinessDay(): DayOutcome | null {
   const advanced = advanceDay(game);
   // Avisos da Receita (declaração aberta, multa, fiscalização).
   const fiscal = takeNotices(advanced.state);
-  const outcome = { ...advanced, state: fiscal.state };
+  const civic = takePoliticsNotices(fiscal.state);
+  const outcome = { ...advanced, state: civic.state };
   noteDayClose(outcome.day.revenue, outcome.day.costs);
   gameStore.set(outcome.state);
   patchUi({ pendingRevenue: 0, day: outcome.state.world.day, monthReportOpen: Boolean(outcome.report) });
@@ -56,6 +58,7 @@ export function closeBusinessDay(): DayOutcome | null {
   sfx.register(outcome.day.revenue - outcome.day.totalCosts >= 0);
   notifyMissions(game, outcome.state);
   for (const n of fiscal.notices) toast(n.startsWith('Período') ? 'info' : 'error', n);
+  for (const n of civic.notices) toast('info', n);
   if (outcome.levelUp) toast('achievement', `Nova fase da empresa: ${(LEVELS.find((l) => l.level === outcome.levelUp)?.title ?? '')}!`);
   for (const id of outcome.achievements) {
     const a = getAchievement(id);

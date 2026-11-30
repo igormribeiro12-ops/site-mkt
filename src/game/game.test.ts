@@ -42,7 +42,8 @@ import { EVENTS, isChoiceAvailable, rollEvent } from './events';
 import { computeScore } from './scoring';
 import { costIndex, effectiveQuality, estimateCampaign, marketPrice, plannedCosts, simulateMonth, unitCost } from './simulation';
 import { TAX_RULES, fileDeclaration, fileHonestly, fiscalDebt, fiscalOf, isFiscalRegular, payTaxDebt, taxComposition, taxRate } from './taxes';
-import { totalDebt } from './simulation';
+import { marketSize, totalDebt } from './simulation';
+import { CAMPAIGN_MONTHS, ELECTION_EVERY, budgetFor, castVote, getPolicy, policyModifier, politicsOf } from './politics';
 import type { GameState } from './types';
 
 function newGame(): GameState {
@@ -606,3 +607,81 @@ function handleAnyEvent(s: GameState): GameState {
   const r = resolveEvent(s, choice.id);
   return r.ok ? r.state : { ...s, pendingEvent: null };
 }
+
+describe('prefeitura e eleições', () => {
+  function runMonths(s: GameState, n: number): GameState {
+    for (let i = 0; i < n; i++) s = fileHonestly(advanceMonth(handleAnyEvent(s)).state);
+    return s;
+  }
+
+  it('toda partida começa com um governo fictício com 3 políticas', () => {
+    const p = politicsOf(newGame());
+    expect(p.mandate.mayor.policies).toHaveLength(3);
+    expect(p.mandate.endMonth).toBe(ELECTION_EVERY);
+    for (const id of p.mandate.mayor.policies) expect(getPolicy(id)).toBeDefined();
+  });
+
+  it('a campanha começa 3 meses antes, tem pesquisas e a eleição troca o governo no mês 13', () => {
+    let s = runMonths({ ...newGame(), cash: 50_000 }, ELECTION_EVERY - CAMPAIGN_MONTHS);
+    const e = politicsOf(s).election!;
+    expect(e.candidates).toHaveLength(3);
+    expect(new Set(e.candidates.map((c) => c.partyShort)).size).toBe(3);
+    expect(e.polls).toHaveLength(1);
+    const voted = castVote(s, e.candidates[0].id);
+    if (!voted.ok) throw new Error(voted.error);
+    expect(castVote(voted.state, e.candidates[1].id).ok).toBe(false);
+    s = runMonths(voted.state, CAMPAIGN_MONTHS);
+    const p = politicsOf(s);
+    expect(p.election).toBeNull();
+    expect(p.results).toHaveLength(1);
+    expect(p.mandate.number).toBe(2);
+    expect(p.mandate.startMonth).toBe(ELECTION_EVERY + 1);
+    expect(p.results[0].shares.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 5);
+  });
+
+  it('a eleição é a mesma para a mesma partida (determinística)', () => {
+    const a = politicsOf(runMonths({ ...newGame(), cash: 50_000 }, ELECTION_EVERY));
+    const b = politicsOf(runMonths({ ...newGame(), cash: 50_000 }, ELECTION_EVERY));
+    expect(a.results).toEqual(b.results);
+  });
+
+  it('as políticas mudam a economia de verdade: obras aumentam a procura', () => {
+    const s = newGame();
+    const p = politicsOf(s);
+    const withPolicies = (policies: string[]): GameState => ({ ...s, month: 10, politics: { ...p, mandate: { ...p.mandate, mayor: { ...p.mandate.mayor, policies }, startMonth: 1, economy: 1 } } });
+    expect(policyModifier(withPolicies(['obras']), 'demand')).toBeCloseTo(0.06, 3);
+    expect(marketSize(withPolicies(['obras']))).toBeGreaterThan(marketSize(withPolicies(['austeridade'])));
+    expect(policyModifier(withPolicies(['reduz_iptu']), 'fixedCost')).toBeCloseTo(-0.04, 3);
+  });
+
+  it('o ISS é municipal: reduzir o ISS barateia serviços, mas não muda o imposto do comércio', () => {
+    const make = (segment: GameState['company']['segment'], policies: string[]): GameState => {
+      const s = createGame(draft(segment), 42);
+      const p = politicsOf(s);
+      return { ...s, politics: { ...p, mandate: { ...p.mandate, mayor: { ...p.mandate.mayor, policies } } } };
+    };
+    expect(taxRate(make('servicos', ['reduz_iss']))).toBeLessThan(taxRate(make('servicos', ['obras'])));
+    expect(taxRate(make('comercio', ['reduz_iss']))).toBe(taxRate(make('comercio', ['obras'])));
+  });
+
+  it('promessa sem orçamento rende menos: obras com corte de impostos executam só uma parte', () => {
+    const s = newGame();
+    const funded = budgetFor(s, ['obras', 'infraestrutura', 'aumenta_iss'], 1);
+    const unfunded = budgetFor(s, ['obras', 'infraestrutura', 'reduz_iss'], 0.95);
+    expect(funded.execution).toBe(1);
+    expect(unfunded.execution).toBeLessThan(1);
+    const p = politicsOf(s);
+    const at = (policies: string[], economy: number): GameState => ({ ...s, month: 10, politics: { ...p, mandate: { ...p.mandate, mayor: { ...p.mandate.mayor, policies }, startMonth: 1, economy } } });
+    expect(policyModifier(at(['obras', 'infraestrutura', 'reduz_iss'], 0.95), 'demand')).toBeLessThan(policyModifier(at(['obras', 'infraestrutura', 'aumenta_iss'], 1), 'demand'));
+  });
+
+  it('atrasar impostos por muito tempo vira dívida ativa e a Justiça bloqueia o caixa', () => {
+    let s = runMonths({ ...newGame(), cash: 30_000 }, 0);
+    const r = saveCampaign(s, { channel: 'instagram', objective: 'sales', budget: 1500 });
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+    for (let i = 0; i < 4; i++) s = advanceMonth(handleAnyEvent(s)).state;
+    expect(fiscalOf(s).debts.every((d) => s.month - 1 - d.month < TAX_RULES.seizureMonths)).toBe(true);
+    expect(s.decisions.length).toBeGreaterThan(0);
+  });
+});

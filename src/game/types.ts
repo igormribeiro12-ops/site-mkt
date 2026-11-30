@@ -1,5 +1,6 @@
 // Tipos centrais do CONSTRUA SEU IMPÉRIO.
 
+import type { PoliticsState } from './politics';
 import type { FiscalState } from './taxes';
 
 export type SegmentId =
@@ -374,6 +375,8 @@ export interface GameState {
   unseenReport: boolean;
   /** Impostos: apuração, declarações e pendências (partidas antigas não têm). */
   fiscal?: FiscalState;
+  /** Prefeitura e eleições (partidas antigas ganham na primeira carga). */
+  politics?: PoliticsState;
 }
 
 export interface SetupDraft {

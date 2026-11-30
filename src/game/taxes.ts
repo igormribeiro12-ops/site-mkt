@@ -9,6 +9,7 @@
 
 import { money } from './format';
 import { createId } from './id';
+import { issChange } from './politics';
 import { rngFor } from './rng';
 import type { GameState, SegmentId } from './types';
 
@@ -71,6 +72,8 @@ export const TAX_RULES = {
   auditWeight: 3,
   /** Reputação perdida quando a fiscalização encontra sonegação. */
   auditReputation: 5,
+  /** Meses até a pendência ir para a dívida ativa e ser bloqueada na conta (penhora). */
+  seizureMonths: 2,
 };
 
 export interface Declaration {
@@ -145,9 +148,20 @@ export function revenue12(state: GameState): number {
   return (sum / last.length) * 12;
 }
 
-export function taxRate(state: GameState): number {
+/** Alíquota do Simples sem a decisão da prefeitura sobre o ISS. */
+export function baseTaxRate(state: GameState): number {
   const rbt = revenue12(state);
   return (TAX_RULES.brackets.find((b) => rbt <= b.upTo) ?? TAX_RULES.brackets[TAX_RULES.brackets.length - 1]).rate;
+}
+
+/** Parte da guia que é ISS (só para quem presta serviços). */
+export function issShare(segment: SegmentId): number {
+  return taxComposition(segment).find((c) => c.id === 'ISS')?.share ?? 0;
+}
+
+/** Alíquota efetiva: a prefeitura pode mexer só na parte municipal (ISS). */
+export function taxRate(state: GameState): number {
+  return baseTaxRate(state) * (1 + issChange(state) * issShare(state.company.segment));
 }
 
 export function fiscalDebt(state: GameState): number {
@@ -198,6 +212,17 @@ export function closeFiscalMonth(state: GameState, month: number): GameState {
     }
   }
 
+  // Dívida ativa: pendência antiga é cobrada na Justiça e bloqueada na conta da empresa.
+  let cash = state.cash;
+  const seized = debts.filter((d) => month - d.month >= TAX_RULES.seizureMonths);
+  if (seized.length) {
+    const amount = seized.reduce((s, d) => s + d.amount, 0);
+    cash -= amount;
+    debts = debts.filter((d) => !seized.includes(d));
+    reputation = Math.max(0, reputation - 2);
+    notices.push(`Dívida ativa: a Justiça bloqueou ${money(amount)} na conta da empresa para pagar pendências fiscais antigas.`);
+  }
+
   const keepOpen = f.open && month < f.open.dueMonth ? f.open : null;
   const open: Declaration | null =
     f.accruedRevenue > 0.5 || f.accruedTax > 0.5
@@ -207,6 +232,7 @@ export function closeFiscalMonth(state: GameState, month: number): GameState {
 
   return {
     ...state,
+    cash,
     reputation,
     fiscal: { ...f, accruedRevenue: 0, accruedTax: 0, open: open ?? keepOpen, history, debts, audits, notices: [...f.notices, ...notices] },
   };

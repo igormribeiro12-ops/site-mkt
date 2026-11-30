@@ -44,7 +44,8 @@ import { getFurniture, ROOM_SIZES, starterLayout } from './furniture';
 import { canPlace } from './layout';
 import { completeMissions, isUnlocked, type MissionDef } from './missions';
 import { rngFor } from './rng';
-import { isFiscalRegular } from './taxes';
+import { emptyFiscal, isFiscalRegular } from './taxes';
+import { initialPolitics } from './politics';
 import {
   DAYS_PER_MONTH,
   addDay,
@@ -208,8 +209,10 @@ export function createGame(d: SetupDraft, seed = newSeed()): GameState {
     tutorialDone: false,
     unseenReport: false,
   };
+  // A prefeitura já tem um governo no começo da partida; o primeiro mês de impostos começa zerado.
+  const withCity: GameState = { ...state, fiscal: emptyFiscal(), politics: initialPolitics(state) };
   // A primeira missão ("Crie sua primeira empresa") é cumprida ao abrir a empresa.
-  const opened = completeMissions(state).state;
+  const opened = completeMissions(withCity).state;
   return log(
     opened,
     'setup',
