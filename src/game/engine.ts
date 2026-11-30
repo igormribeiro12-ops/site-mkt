@@ -46,6 +46,7 @@ import { completeMissions, isUnlocked, type MissionDef } from './missions';
 import { rngFor } from './rng';
 import { emptyFiscal, isFiscalRegular } from './taxes';
 import { initialPolitics } from './politics';
+import { emptyLabor, laborOf } from './labor';
 import { type SourceTier, emptyInventory, placeOrder } from './inventory';
 import {
   DAYS_PER_MONTH,
@@ -213,7 +214,7 @@ export function createGame(d: SetupDraft, seed = newSeed()): GameState {
     unseenReport: false,
   };
   // A prefeitura já tem um governo no começo da partida; o primeiro mês de impostos começa zerado.
-  const withCity: GameState = { ...state, fiscal: emptyFiscal(), politics: initialPolitics(state), inventory: emptyInventory() };
+  const withCity: GameState = { ...state, fiscal: emptyFiscal(), politics: initialPolitics(state), inventory: emptyInventory(), labor: emptyLabor() };
   // A primeira missão ("Crie sua primeira empresa") é cumprida ao abrir a empresa.
   const opened = completeMissions(withCity).state;
   return log(
@@ -266,8 +267,10 @@ export function isVictory(s: GameState): boolean {
 
 export function defeatReason(s: GameState): string | null {
   const overdraft = overdraftLimit(s);
-  if (s.cash < -overdraft)
-    return `Falência: o caixa ficou em ${money(s.cash)}, além do limite do cheque especial (${money(-overdraft)}). Sem dinheiro para pagar as contas, a empresa fechou.`;
+  // O 13º guardado já pertence à equipe: conta como caixa comprometido.
+  const committed = laborOf(s).provision13;
+  if (s.cash - committed < -overdraft)
+    return `Falência: o caixa ficou em ${money(s.cash)}${committed >= 1 ? `, com ${money(committed)} do 13º da equipe ainda a pagar,` : ''} além do limite do cheque especial (${money(-overdraft)}). Sem dinheiro para pagar as contas, a empresa fechou.`;
   const debt = totalDebt(s);
   const limit = debtLimit(s);
   if (debt > limit) return `Falência: as dívidas chegaram a ${money(debt)}, acima do limite de ${money(limit)}. Os credores pediram a falência da empresa.`;

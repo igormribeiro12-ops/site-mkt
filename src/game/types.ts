@@ -3,6 +3,7 @@
 import type { PoliticsState } from './politics';
 import type { FiscalState } from './taxes';
 import type { InventoryState } from './inventory';
+import type { LaborState } from './labor';
 
 export type SegmentId =
   | 'tecnologia'
@@ -382,6 +383,8 @@ export interface GameState {
   politics?: PoliticsState;
   /** Estoque e compras (partidas antigas começam na reposição automática). */
   inventory?: InventoryState;
+  /** Encargos trabalhistas: 13º guardado e pago no mês 12, 24... */
+  labor?: LaborState;
 }
 
 export interface SetupDraft {

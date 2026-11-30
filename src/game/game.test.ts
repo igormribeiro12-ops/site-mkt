@@ -43,7 +43,8 @@ import { EVENTS, isChoiceAvailable, rollEvent } from './events';
 import { computeScore } from './scoring';
 import { costIndex, effectiveQuality, estimateCampaign, marketPrice, plannedCosts, simulateMonth, unitCost } from './simulation';
 import { TAX_RULES, fileDeclaration, fileHonestly, fiscalDebt, fiscalOf, isFiscalRegular, payTaxDebt, taxComposition, taxRate } from './taxes';
-import { marketSize, simulateDay, totalDebt } from './simulation';
+import { marketSize, monthlySalaries, simulateDay, totalDebt } from './simulation';
+import { laborOf, payrollBreakdown } from './labor';
 import { emptyInventory, inventoryOf, orderTotal, setAutoPurchasing, sourceUnitCost, supplyIndex, supplySources } from './inventory';
 import { CAMPAIGN_MONTHS, ELECTION_EVERY, budgetFor, castVote, getPolicy, policyModifier, politicsOf } from './politics';
 import type { GameState } from './types';
@@ -765,3 +766,59 @@ describe('estoque, fornecedores e Canaã dos Carajás', () => {
     expect(r.day.costs.variable).toBeGreaterThan(0);
   });
 });
+
+describe('eventos econômicos da cidade e encargos trabalhistas', () => {
+  it('os eventos novos existem e as escolhas mudam números de verdade', () => {
+    const base: GameState = { ...newGame(), month: 6, cash: 20_000, pendingEvent: null };
+    for (const id of ['combustivel', 'desabastecimento', 'grande_investimento', 'novos_moradores', 'obra_rua', 'taxa_municipal', 'feira_regional']) {
+      const ev = getEvent(id)!;
+      expect(ev).toBeDefined();
+      expect(ev.eligible(base)).toBe(true);
+      for (const c of ev.choices) {
+        const r = resolveEvent({ ...base, pendingEvent: { eventId: id, month: 6 } }, c.id);
+        expect(r.ok).toBe(true);
+        if (!r.ok) continue;
+        const changed = r.state.cash !== base.cash || r.state.modifiers.length > base.modifiers.length || r.state.price !== base.price || r.state.reputation !== base.reputation;
+        expect(changed).toBe(true);
+      }
+    }
+  });
+
+  it('estoque protege contra a falta de produto no mercado', () => {
+    const base: GameState = { ...newGame(), month: 6, pendingEvent: { eventId: 'desabastecimento', month: 6 } };
+    const noStock = resolveEvent(base, 'racionar');
+    const stocked = resolveEvent({ ...base, inventory: { ...emptyInventory(), auto: false, units: 200, avgCost: 5 } }, 'racionar');
+    if (!noStock.ok || !stocked.ok) throw new Error('falhou');
+    expect(modifierTotalOf(stocked.state, 'capacity')).toBeGreaterThan(modifierTotalOf(noStock.state, 'capacity'));
+  });
+
+  it('a política da prefeitura deixa eventos ligados a ela mais prováveis', () => {
+    const s = newGame();
+    const p = politicsOf(s);
+    const withPolicies = (policies: string[]): GameState => ({ ...s, politics: { ...p, mandate: { ...p.mandate, mayor: { ...p.mandate.mayor, policies } } } });
+    expect(getEvent('obra_rua')!.weight(withPolicies(['obras']))).toBeGreaterThan(getEvent('obra_rua')!.weight(withPolicies(['reduz_iss'])));
+  });
+
+  it('o custo do funcionário se divide em salário, FGTS, férias e 13º', () => {
+    const pay = payrollBreakdown(2000);
+    expect(pay.base + pay.fgts + pay.thirteenth + pay.vacation).toBeCloseTo(2000, 6);
+    expect(pay.fgts).toBeCloseTo(pay.base * 0.08, 6);
+    expect(pay.base).toBeLessThan(2000 / 1.25);
+  });
+
+  it('o 13º fica guardado no caixa e sai de uma vez no mês 12', () => {
+    let s: GameState = { ...newGame(), cash: 60_000, employees: { ...emptyTeam(), atendente: 2 } };
+    for (let i = 0; i < 11; i++) s = fileHonestly(advanceMonth(handleAnyEvent(s)).state);
+    const saved = laborOf(s).provision13;
+    expect(saved).toBeGreaterThan(0);
+    expect(saved).toBeCloseTo(payrollBreakdown(monthlySalaries(s)).thirteenth * 11, -1);
+    const after = advanceMonth(handleAnyEvent(s)).state;
+    expect(laborOf(after).provision13).toBe(0);
+    expect(laborOf(after).paid13).toBeGreaterThan(saved);
+    expect(laborOf(after).notices.some((n) => n.includes('13º'))).toBe(true);
+  });
+});
+
+function modifierTotalOf(s: GameState, kind: 'capacity'): number {
+  return s.modifiers.filter((m) => m.kind === kind).reduce((a, m) => a + m.value, 0);
+}

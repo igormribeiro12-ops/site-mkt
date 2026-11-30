@@ -9,6 +9,7 @@ import { DEFAULT_HOME_CITY, getCity } from './geo';
 import { createId } from './id';
 import { initialPolitics } from './politics';
 import { emptyInventory } from './inventory';
+import { emptyLabor } from './labor';
 import { emptyFiscal } from './taxes';
 import type { Branch, CostBreakdown, GameState, MonthReport } from './types';
 
@@ -45,6 +46,7 @@ export function migrateGame(raw: GameState): GameState {
     fiscal: rest.fiscal ?? emptyFiscal(),
     politics: rest.politics ?? initialPolitics(rest as GameState),
     inventory: rest.inventory ?? emptyInventory(),
+    labor: rest.labor ?? emptyLabor(),
     goal: rest.goal ?? null,
     goalsDone: rest.goalsDone ?? 0,
     employees: { ...emptyTeam(), ...rest.employees },

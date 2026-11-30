@@ -26,6 +26,7 @@ import { clamp } from './format';
 import { furnitureTotals } from './furniture';
 import { rngFor } from './rng';
 import { closePoliticsMonth, policyModifier } from './politics';
+import { accrue13, closeLaborMonth, thirteenthShare } from './labor';
 import { INVENTORY_RULES, inventoryOf, isPerishable, receiveOrders, supplyIndex } from './inventory';
 import { accrueTax, closeFiscalMonth, fiscalDebt, taxRate } from './taxes';
 import type {
@@ -444,7 +445,9 @@ export function simulateDay(input: GameState, options: SimulationOptions = {}): 
   // O imposto do dia fica no caixa até a declaração do mês (é dinheiro do fisco!).
   // Resgate automático: a aplicação cobre o caixa negativo.
   // O estoque usado já tinha sido pago na compra: não sai do caixa de novo.
-  let cash = state.cash + profit + costs.taxes + stockCost;
+  // O 13º do dia também fica guardado no caixa até o mês de pagamento.
+  const provision13 = thirteenthShare(costs.salaries);
+  let cash = state.cash + profit + costs.taxes + stockCost + provision13;
   let savings = state.savings ?? 0;
   if (cash < 0 && savings > 0) {
     const cover = Math.min(savings, -cash);
@@ -454,7 +457,7 @@ export function simulateDay(input: GameState, options: SimulationOptions = {}): 
   const leadsConverted = leadNewRaw * DT * noise * satFactor;
   const followersGained = followersFromCampaigns + 250 * marketers * socialMod * DT + newServed * 0.3;
   const next: GameState = {
-    ...accrueTax(state, revenue, costs.taxes),
+    ...accrue13(accrueTax(state, revenue, costs.taxes), provision13),
     cash,
     inventory: {
       ...inv,
@@ -552,7 +555,7 @@ export type BaseReport = Omit<MonthReport, 'insights' | 'concept' | 'achievement
 /** Fecha o mês: parcelas de empréstimos, efeitos temporários e relatório. */
 export function closeMonth(before: GameState, acc: DayResult, cashStart: number): { state: GameState; report: BaseReport } {
   // Impostos (multas, dívida ativa) e prefeitura (eleições) fecham antes do caixa do mês.
-  const state = closePoliticsMonth(closeFiscalMonth(before, before.month), before.month);
+  const state = closeLaborMonth(closePoliticsMonth(closeFiscalMonth(before, before.month), before.month), before.month);
   const diff = getDifficulty(state.player.difficulty);
   let loanInterest = 0;
   let principalPaid = 0;
