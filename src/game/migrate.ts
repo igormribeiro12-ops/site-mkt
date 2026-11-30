@@ -7,6 +7,7 @@ import { BRANCH_RAMP_MONTHS, SCOPES } from './data';
 import { emptyTeam } from './engine';
 import { DEFAULT_HOME_CITY, getCity } from './geo';
 import { createId } from './id';
+import { emptyFiscal } from './taxes';
 import type { Branch, CostBreakdown, GameState, MonthReport } from './types';
 
 type LegacyState = GameState & { units?: number };
@@ -39,6 +40,7 @@ export function migrateGame(raw: GameState): GameState {
     loyalty: rest.loyalty ?? 0,
     insurance: rest.insurance ?? false,
     savings: rest.savings ?? 0,
+    fiscal: rest.fiscal ?? emptyFiscal(),
     goal: rest.goal ?? null,
     goalsDone: rest.goalsDone ?? 0,
     employees: { ...emptyTeam(), ...rest.employees },

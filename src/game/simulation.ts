@@ -12,7 +12,6 @@ import {
   LOGISTICS_PER_STATE,
   ROLES,
   SAVINGS_RATE,
-  TAX_RATE,
   TOOLS_COST,
   getChannel,
   getDifficulty,
@@ -26,6 +25,7 @@ import { branchesMonthlyCost, expansionCompetition, marketReach, presentStates, 
 import { clamp } from './format';
 import { furnitureTotals } from './furniture';
 import { rngFor } from './rng';
+import { accrueTax, closeFiscalMonth, fiscalDebt, taxRate } from './taxes';
 import type {
   Campaign,
   CampaignResult,
@@ -51,7 +51,7 @@ export function employeeCount(state: GameState): number {
 
 export function totalDebt(state: GameState): number {
   const loans = state.loans.reduce((sum, l) => sum + l.balance, 0);
-  return loans + Math.max(0, -state.cash);
+  return loans + Math.max(0, -state.cash) + fiscalDebt(state);
 }
 
 /** Índice de custos: a inflação encarece produção, aluguel e ferramentas a cada mês. */
@@ -411,7 +411,7 @@ export function simulateDay(state: GameState, options: SimulationOptions = {}): 
     tools: planned.tools * DT,
     marketing: planned.marketing * DT,
     services: planned.services * DT,
-    taxes: revenue * TAX_RATE,
+    taxes: revenue * taxRate(state),
     interest: state.cash < 0 ? -state.cash * diff.overdraftInterest * interestFactor(state) * DT : 0,
   };
   const totalCosts = costs.variable + costs.salaries + costs.rent + costs.tools + costs.marketing + costs.services + costs.taxes + costs.interest;
@@ -419,8 +419,9 @@ export function simulateDay(state: GameState, options: SimulationOptions = {}): 
 
   // --- Atualização do estado ------------------------------------------------------
   const retention = clamp(0.55 + (satisfaction / 100) * 0.35 + loyalty.retention, 0.5, 0.95);
+  // O imposto do dia fica no caixa até a declaração do mês (é dinheiro do fisco!).
   // Resgate automático: a aplicação cobre o caixa negativo.
-  let cash = state.cash + profit;
+  let cash = state.cash + profit + costs.taxes;
   let savings = state.savings ?? 0;
   if (cash < 0 && savings > 0) {
     const cover = Math.min(savings, -cash);
@@ -430,7 +431,7 @@ export function simulateDay(state: GameState, options: SimulationOptions = {}): 
   const leadsConverted = leadNewRaw * DT * noise * satFactor;
   const followersGained = followersFromCampaigns + 250 * marketers * socialMod * DT + newServed * 0.3;
   const next: GameState = {
-    ...state,
+    ...accrueTax(state, revenue, costs.taxes),
     cash,
     savings,
     satisfaction,
@@ -545,7 +546,7 @@ export function closeMonth(state: GameState, acc: DayResult, cashStart: number):
   const modifiers = state.modifiers.map((m) => ({ ...m, monthsLeft: m.monthsLeft - 1 })).filter((m) => m.monthsLeft > 0);
 
   const next: GameState = {
-    ...state,
+    ...closeFiscalMonth(state, state.month),
     cash: cashEnd,
     loans,
     modifiers,

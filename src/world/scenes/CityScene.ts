@@ -18,6 +18,7 @@ import { type BuildingIcon, type BuildingSpec, billboardArt, buildingArt, buildi
 import { hashRandom } from '../art/draw';
 import { T } from '../art/furnitureArt';
 import { EV, bus } from '../bus';
+import { sfx } from '../sound';
 import { CLOSE, isBusinessHours, lightingAt } from '../clock';
 import { planCustomers } from '../customerPlan';
 import { remainingDayFraction, tickClock } from '../dayCycle';
@@ -654,6 +655,7 @@ export class CityScene extends Phaser.Scene {
       }
       patchUi({ pendingRevenue: uiStore.get().pendingRevenue + this.value });
       this.coinBurst(hq.door.x, hq.door.y - 60, this.value);
+      sfx.sale(this.value);
       this.tweens.add({ targets: actor.sprite, alpha: 0, duration: 250, onComplete: () => this.removeWalker(w) });
     });
   }

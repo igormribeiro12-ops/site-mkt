@@ -1,5 +1,7 @@
 // Tipos centrais do CONSTRUA SEU IMPÉRIO.
 
+import type { FiscalState } from './taxes';
+
 export type SegmentId =
   | 'tecnologia'
   | 'alimentacao'
@@ -370,6 +372,8 @@ export interface GameState {
   tutorialDone: boolean;
   /** Relatório do mês que acabou de ser simulado, ainda não visto pelo jogador. */
   unseenReport: boolean;
+  /** Impostos: apuração, declarações e pendências (partidas antigas não têm). */
+  fiscal?: FiscalState;
 }
 
 export interface SetupDraft {

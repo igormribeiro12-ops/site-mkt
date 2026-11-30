@@ -14,6 +14,7 @@ import { hashRandom } from '../art/draw';
 import { T } from '../art/furnitureArt';
 import { applyGameAction, doQuickAction, openEventDialog, speakerFor } from '../actions';
 import { EV, bus } from '../bus';
+import { sfx } from '../sound';
 import { CLOSE, isBusinessHours, lightingAt } from '../clock';
 import { planCustomers } from '../customerPlan';
 import { remainingDayFraction, tickClock } from '../dayCycle';
@@ -1060,6 +1061,7 @@ export class OfficeScene extends Phaser.Scene {
       const value = Math.max(0, c.value);
       patchUi({ pendingRevenue: uiStore.get().pendingRevenue + value });
       this.coinBurst(c.actor.x, c.actor.y - 40, value);
+      sfx.sale(value);
       const sat = this.state.satisfaction;
       if (sat >= 65 && Math.random() < 0.6) {
         c.actor.emote('heart', 1600);

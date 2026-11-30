@@ -20,6 +20,63 @@
   --animate-float: float 6s ease-in-out infinite;
   --animate-glow: glow 3s ease-in-out infinite;
   --animate-shimmer: shimmer 2.2s linear infinite;
+  --animate-receipt: receipt 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-money-up: money-up 1.8s ease-out both;
+  --animate-shake: shake 0.45s ease-in-out;
+  --animate-danger: danger 1.6s ease-in-out infinite;
+
+  @keyframes receipt {
+    from {
+      opacity: 0;
+      transform: translateY(40px) scaleY(0.4);
+      transform-origin: bottom;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes money-up {
+    0% {
+      opacity: 0;
+      transform: translateY(4px) scale(0.8);
+    }
+    15% {
+      opacity: 1;
+      transform: translateY(0) scale(1.08);
+    }
+    70% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-18px);
+    }
+  }
+  @keyframes shake {
+    0%,
+    100% {
+      transform: none;
+    }
+    25% {
+      transform: translateX(-3px);
+    }
+    50% {
+      transform: translateX(3px);
+    }
+    75% {
+      transform: translateX(-2px);
+    }
+  }
+  @keyframes danger {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgb(244 63 94 / 0);
+    }
+    50% {
+      box-shadow: 0 0 0 4px rgb(244 63 94 / 0.35);
+    }
+  }
 
   @keyframes slide-in {
     from {
@@ -154,6 +211,21 @@
 }
 .scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+/* Cupom do fechamento do caixa: papel com borda serrilhada e linhas impressas uma a uma */
+.receipt-paper::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -7px;
+  height: 8px;
+  background: linear-gradient(-45deg, transparent 5px, #fbf8ef 0) 0 0 / 10px 8px repeat-x,
+    linear-gradient(45deg, transparent 5px, #fbf8ef 0) 0 0 / 10px 8px repeat-x;
+}
+.receipt-line {
+  animation: fade-in 0.25s ease-out both;
 }
 
 /* Recharts: tooltip e eixos no tema escuro */

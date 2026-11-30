@@ -44,6 +44,7 @@ import { getFurniture, ROOM_SIZES, starterLayout } from './furniture';
 import { canPlace } from './layout';
 import { completeMissions, isUnlocked, type MissionDef } from './missions';
 import { rngFor } from './rng';
+import { isFiscalRegular } from './taxes';
 import {
   DAYS_PER_MONTH,
   addDay,
@@ -229,7 +230,9 @@ export function meetsLevel(s: GameState, level: number): boolean {
     (req.satisfaction === undefined || s.satisfaction >= req.satisfaction) &&
     (req.employees === undefined || employeeCount(s) >= req.employees) &&
     (req.cities === undefined || presentCities(s).size >= req.cities) &&
-    (req.states === undefined || presentStates(s).size >= req.states)
+    (req.states === undefined || presentStates(s).size >= req.states) &&
+    // Regularidade fiscal: empresa com pendência na Receita não sobe de fase.
+    isFiscalRegular(s)
   );
 }
 
@@ -615,6 +618,7 @@ export function loanPayment(amount: number, rate: number, months = 12): number {
 }
 
 export function takeLoan(state: GameState, amount: number): ActionResult {
+  if (!isFiscalRegular(state)) return { ok: false, error: 'O banco pediu a certidão negativa de débitos: regularize as pendências fiscais antes de pegar empréstimo.' };
   const limit = loanLimit(state);
   if (amount <= 0 || amount > limit) return { ok: false, error: `Limite disponível para empréstimo: ${money(limit)}.` };
   const rate = getDifficulty(state.player.difficulty).loanInterest;

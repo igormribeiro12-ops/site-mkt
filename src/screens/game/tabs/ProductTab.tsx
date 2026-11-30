@@ -1,8 +1,9 @@
+import { taxRate } from '../../../game/taxes';
 import { useEffect, useState } from 'react';
 import { Check, FlaskConical, Layers, Lock, Package, Tag, Truck } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { Badge, Meter, Panel, PanelHeader, Stat, TipCard } from '../../../components/ui/Panel';
-import { MAX_PRODUCT_LINES, PRODUCT_LAUNCH_UNLOCK, RD_COST, SUPPLIERS, SUPPLIER_SWITCH_COST, TAX_RATE, getSegment, positioning, priceRange } from '../../../game/data';
+import { MAX_PRODUCT_LINES, PRODUCT_LAUNCH_UNLOCK, RD_COST, SUPPLIERS, SUPPLIER_SWITCH_COST, getSegment, positioning, priceRange } from '../../../game/data';
 import { investRD, launchProduct, rdGain, setPrice, setSupplier } from '../../../game/engine';
 import { money, num, pct } from '../../../game/format';
 import { effectiveQuality, expectedQuality, marketPrice, ticketMultiplier, unitCost } from '../../../game/simulation';
@@ -18,7 +19,7 @@ export function ProductTab() {
   const [price, setLocalPrice] = useState(game.price);
   useEffect(() => setLocalPrice(game.price), [game.price]);
   const uc = unitCost(game);
-  const margin = price * (1 - TAX_RATE) - uc;
+  const margin = price * (1 - taxRate(game)) - uc;
   const pos = positioning(price / ref);
   const expect = expectedQuality(game);
   const perceived = effectiveQuality(game);

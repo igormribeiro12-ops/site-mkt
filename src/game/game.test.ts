@@ -14,6 +14,7 @@ import {
   buyFurniture,
   closeBranch,
   computeLevel,
+  meetsLevel,
   createGame,
   defeatReason,
   depositSavings,
@@ -40,6 +41,8 @@ import { ACHIEVEMENT_CATEGORIES } from './achievements';
 import { EVENTS, isChoiceAvailable, rollEvent } from './events';
 import { computeScore } from './scoring';
 import { costIndex, effectiveQuality, estimateCampaign, marketPrice, plannedCosts, simulateMonth, unitCost } from './simulation';
+import { TAX_RULES, fileDeclaration, fileHonestly, fiscalDebt, fiscalOf, isFiscalRegular, payTaxDebt, taxComposition, taxRate } from './taxes';
+import { totalDebt } from './simulation';
 import type { GameState } from './types';
 
 function newGame(): GameState {
@@ -516,3 +519,90 @@ describe('saves antigos e conquistas', () => {
     for (const a of ACHIEVEMENTS) expect(cats.has(a.category)).toBe(true);
   });
 });
+
+describe('impostos e declaração fiscal', () => {
+  /** Partida com vendas: campanha ativa e um mês fechado. */
+  function withSales(seed = 42): GameState {
+    const r = saveCampaign({ ...createGame(draft('alimentacao'), seed), cash: 30_000 }, { channel: 'instagram', objective: 'sales', budget: 1500 });
+    if (!r.ok) throw new Error(r.error);
+    return advanceMonth(r.state).state;
+  }
+
+  it('o imposto fica no caixa durante o mês e a declaração abre no fechamento', () => {
+    const s = withSales();
+    const open = fiscalOf(s).open!;
+    expect(open.month).toBe(1);
+    expect(open.dueMonth).toBe(2);
+    expect(open.revenue).toBeCloseTo(s.history[0].revenue, 0);
+    expect(open.tax).toBeCloseTo(s.history[0].costs.taxes, 0);
+    expect(fiscalOf(s).notices.some((n) => n.startsWith('Período de declaração fiscal aberto'))).toBe(true);
+  });
+
+  it('declarar certo paga a guia e deixa a empresa regular, sem fiscalização', () => {
+    const s = withSales();
+    const open = fiscalOf(s).open!;
+    const r = fileDeclaration(s, open.revenue);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.cash).toBeCloseTo(s.cash - open.tax, 2);
+    expect(fiscalOf(r.state).open).toBeNull();
+    expect(fiscalOf(r.state).audits).toHaveLength(0);
+    expect(isFiscalRegular(r.state)).toBe(true);
+  });
+
+  it('não entregar no prazo vira pendência com multa, conta como dívida e bloqueia empréstimo e fase', () => {
+    let s = withSales();
+    const tax = fiscalOf(s).open!.tax;
+    s = advanceMonth(handleAnyEvent(s)).state;
+    const debt = fiscalDebt(s);
+    expect(debt).toBeCloseTo(tax * (1 + TAX_RULES.lateFine), 0);
+    expect(isFiscalRegular(s)).toBe(false);
+    expect(takeLoan(s, 3000).ok).toBe(false);
+    expect(totalDebt(s)).toBeGreaterThanOrEqual(debt);
+    expect(meetsLevel({ ...s, totalRevenue: 1e9, customersTotal: 1e9 }, 2)).toBe(false);
+    const paid = payTaxDebt({ ...s, cash: s.cash + 50_000 });
+    expect(paid.ok && isFiscalRegular(paid.state)).toBe(true);
+  });
+
+  it('sonegar é arriscado: a fiscalização cobra o que faltou com multa de 75%', () => {
+    let caught = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      let s = withSales(seed);
+      const open = fiscalOf(s).open!;
+      const r = fileDeclaration(s, open.revenue * 0.5);
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+      for (let i = 0; i < 3; i++) s = fileHonestly(advanceMonth(handleAnyEvent(s)).state);
+      const fine = fiscalOf(s).debts.find((d) => d.label.startsWith('Fiscalização'));
+      if (fine) {
+        caught++;
+        expect(fine.amount).toBeGreaterThanOrEqual(open.tax * 0.5 * (1 + TAX_RULES.auditFine) - 1);
+      }
+    }
+    expect(caught).toBeGreaterThan(10);
+  });
+
+  it('a alíquota sobe com a receita dos últimos 12 meses e a guia é repartida entre as esferas', () => {
+    const s = newGame();
+    expect(taxRate(s)).toBe(TAX_RULES.brackets[0].rate);
+    const big = { ...s, history: [{ ...withSales().history[0], revenue: 200_000 }] };
+    expect(taxRate(big)).toBeGreaterThan(taxRate(s));
+    const sum = (seg: GameState['company']['segment']) => taxComposition(seg).reduce((a, p) => a + p.share, 0);
+    expect(sum('comercio')).toBeCloseTo(1, 3);
+    expect(sum('servicos')).toBeCloseTo(1, 3);
+    expect(taxComposition('comercio').some((p) => p.id === 'ICMS' && p.sphere === 'estadual')).toBe(true);
+    expect(taxComposition('servicos').some((p) => p.id === 'ISS' && p.sphere === 'municipal')).toBe(true);
+  });
+
+  it('partidas antigas ganham o sistema fiscal vazio', () => {
+    const { fiscal: _f, ...old } = newGame();
+    expect(fiscalOf(migrateGame(old as GameState)).debts).toEqual([]);
+  });
+});
+
+function handleAnyEvent(s: GameState): GameState {
+  if (!s.pendingEvent) return s;
+  const ev = getEvent(s.pendingEvent.eventId)!;
+  const choice = ev.choices.find((c) => isChoiceAvailable(s, c)) ?? ev.choices[0];
+  const r = resolveEvent(s, choice.id);
+  return r.ok ? r.state : { ...s, pendingEvent: null };
+}
