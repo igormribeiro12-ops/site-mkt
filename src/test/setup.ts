@@ -8,7 +8,7 @@ afterEach(() => {
   window.localStorage.clear();
   // O estado do jogo é compartilhado entre telas: limpa entre os testes.
   gameStore.set(null);
-  patchUi({ minute: 8 * 60, day: 1, speed: 1, resumeSpeed: 1, panel: null, dialog: null, scene: 'office', buildItem: null, editMode: false, pendingRevenue: 0, monthReportOpen: false, missionFlash: null, computerApp: 'painel' });
+  patchUi({ minute: 8 * 60, day: 1, speed: 1, resumeSpeed: 1, panel: null, dialog: null, scene: 'office', buildItem: null, editMode: false, pendingRevenue: 0, cashOpen: false, monthReportOpen: false, missionFlash: null, computerApp: 'painel' });
 });
 
 // O jsdom não desenha em canvas: devolve "sem contexto" sem poluir o console.

@@ -1,13 +1,18 @@
-import { Check, Coins, Menu, Moon, Pause, Play, Sun, Sunrise, Target } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Check, Coins, Menu, Receipt, Moon, Pause, Play, Sun, Sunrise, Target } from 'lucide-react';
 import { LogoMark } from '../../components/CompanyLogo';
 import { AnimatedNumber, Meter } from '../../components/ui/Panel';
 import { LEVELS } from '../../game/data';
 import { money } from '../../game/format';
+import { fiscalDebt, fiscalOf } from '../../game/taxes';
 import { GOAL_INFO, describeGoal, goalValue } from '../../game/goals';
 import { currentMission } from '../../game/missions';
 import { DAYS_PER_MONTH } from '../../game/simulation';
 import { cn } from '../../lib/cn';
 import { useActiveGame, useUi } from '../../state/GameContext';
+import { ledgerStore, runwayDays } from '../../state/ledger';
+import { sfx } from '../../world/sound';
+import { CashPanel } from './CashPanel';
 import { type Speed, patchUi } from '../../state/store';
 import { CLOSE, OPEN, formatClock, isBusinessHours } from '../../world/clock';
 import { levelProgress } from '../game/levelProgress';
@@ -27,7 +32,6 @@ export function Hud() {
   const { game } = useActiveGame();
   const minute = useUi((u) => Math.floor(u.minute));
   const speed = useUi((u) => u.speed);
-  const pending = useUi((u) => u.pendingRevenue);
   const flash = useUi((u) => u.missionFlash);
   const open = isBusinessHours(minute);
   const night = minute < 6 * 60 || minute >= 19 * 60;
@@ -39,6 +43,7 @@ export function Hud() {
   const goal = game.goal;
   const goalProgress = goal && goal.target > 0 ? Math.min(1, Math.max(0, goalValue(game, goal) / goal.target)) : 0;
   const goalDone = goalProgress >= 1;
+  const fiscal = fiscalOf(game);
 
   return (
     <div onClickCapture={blurAfterMouseClick} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start gap-2 p-2 sm:p-3">
@@ -56,21 +61,7 @@ export function Hud() {
       </div>
 
       {/* Dinheiro */}
-      <div className="pointer-events-auto rounded-2xl border border-white/10 bg-ink-950/75 px-3 py-1.5 shadow-xl backdrop-blur-md max-sm:px-2" data-testid="hud-money">
-        <div className="flex items-center gap-1.5">
-          <Coins className="size-4 text-yellow-300" aria-hidden />
-          <span className={cn('font-display text-lg font-bold tabular-nums', game.cash < 0 ? 'text-rose-300' : 'text-white')}>
-            <AnimatedNumber value={game.cash} format={(n) => money(n)} />
-          </span>
-        </div>
-        <p className="whitespace-nowrap text-[10px] font-semibold tabular-nums text-emerald-300/90">{pending > 0 ? (
-            <>
-              +{money(pending)} <span className="max-sm:hidden">em vendas</span> hoje
-            </>
-          ) : (
-            'Saldo da empresa'
-          )}</p>
-      </div>
+      <MoneyHud />
 
       {/* Relógio */}
       <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-white/10 bg-ink-950/75 px-3 py-1.5 shadow-xl backdrop-blur-md max-sm:gap-1.5 max-sm:px-2" data-testid="hud-clock">
@@ -141,6 +132,29 @@ export function Hud() {
         </button>
       )}
 
+      {/* Declaração fiscal pendente */}
+      {(fiscal.open || fiscal.debts.length > 0) && (
+        <button
+          type="button"
+          onClick={() => patchUi({ panel: 'computer', computerApp: 'impostos' })}
+          className={cn(
+            'pointer-events-auto hidden items-center gap-2 rounded-2xl border bg-ink-950/75 px-3 py-2 text-left shadow-xl backdrop-blur-md transition lg:flex',
+            fiscal.debts.length ? 'animate-danger border-rose-400/60' : 'border-amber-300/40 hover:border-amber-300/70',
+          )}
+          data-testid="hud-tax"
+        >
+          <Receipt className={cn('size-4', fiscal.debts.length ? 'text-rose-300' : 'text-amber-300')} aria-hidden />
+          <span>
+            <span className={cn('block text-[10px] font-bold uppercase tracking-wider', fiscal.debts.length ? 'text-rose-300' : 'text-amber-300/90')}>
+              {fiscal.debts.length ? 'Pendência fiscal' : 'Declaração fiscal'}
+            </span>
+            <span className="block whitespace-nowrap text-xs font-semibold text-white">
+              {fiscal.debts.length ? money(fiscalDebt(game)) : `Prazo: fim do mês ${fiscal.open!.dueMonth}`}
+            </span>
+          </span>
+        </button>
+      )}
+
       {/* Missão atual */}
       {mission && (
         <button
@@ -170,6 +184,104 @@ export function Hud() {
       >
         <Menu className="size-5" />
       </button>
+    </div>
+  );
+}
+
+interface Chip {
+  id: number;
+  amount: number;
+}
+
+/** Saldo no topo: abre o extrato, mostra cada entrada e saída e avisa quando o caixa está acabando. */
+function MoneyHud() {
+  const { game } = useActiveGame();
+  const pending = useUi((u) => u.pendingRevenue);
+  const open = useUi((u) => u.cashOpen);
+  const latest = useSyncExternalStore(ledgerStore.subscribe, () => ledgerStore.get().entries[0]);
+  const [chips, setChips] = useState<Chip[]>([]);
+  const [shake, setShake] = useState(0);
+  const [coinPop, setCoinPop] = useState(0);
+  const seen = useRef(latest?.id ?? 0);
+  const lastPending = useRef(pending);
+
+  const runway = runwayDays(game);
+  const danger = game.cash < 0 || (runway !== null && runway < 5);
+  const warning = !danger && runway !== null && runway < 12;
+
+  // Cada movimentação vira um "+R$" ou "−R$" que sobe do saldo.
+  useEffect(() => {
+    if (!latest || latest.id <= seen.current) return;
+    seen.current = latest.id;
+    setChips((list) => [...list.slice(-2), { id: latest.id, amount: latest.amount }]);
+    if (latest.amount < 0) setShake((n) => n + 1);
+    const t = window.setTimeout(() => setChips((list) => list.filter((c) => c.id !== latest.id)), 1900);
+    return () => window.clearTimeout(t);
+  }, [latest]);
+
+  // A moeda pula a cada venda do dia.
+  useEffect(() => {
+    if (pending > lastPending.current) setCoinPop((n) => n + 1);
+    lastPending.current = pending;
+  }, [pending]);
+
+  // Alerta sonoro quando o caixa entra na zona de perigo.
+  const wasDanger = useRef(danger);
+  useEffect(() => {
+    if (danger && !wasDanger.current) sfx.alert();
+    wasDanger.current = danger;
+  }, [danger]);
+
+  let subtitle: React.ReactNode;
+  if (pending > 0)
+    subtitle = (
+      <span className="text-emerald-300/90">
+        +{money(pending)} <span className="max-sm:hidden">em vendas</span> hoje
+      </span>
+    );
+  else if (game.cash < 0) subtitle = <span className="text-rose-300">No cheque especial!</span>;
+  else if (danger) subtitle = <span className="text-rose-300">Caixa para ~{Math.max(1, Math.round(runway ?? 0))} dias!</span>;
+  else if (warning) subtitle = <span className="text-amber-300">Caixa para ~{Math.round(runway ?? 0)} dias</span>;
+  else subtitle = <span className="text-emerald-300/90">Saldo da empresa</span>;
+
+  return (
+    <div className="pointer-events-auto relative">
+      <button
+        type="button"
+        onClick={() => patchUi({ cashOpen: !open })}
+        aria-expanded={open}
+        aria-label="Abrir o extrato da empresa"
+        title="Extrato da empresa"
+        className={cn(
+          'block rounded-2xl border bg-ink-950/75 px-3 py-1.5 text-left shadow-xl backdrop-blur-md transition hover:bg-ink-900/90 max-sm:px-2',
+          danger ? 'animate-danger border-rose-400/60' : warning ? 'border-amber-300/40' : 'border-white/10',
+          open && 'border-yellow-300/50',
+        )}
+        data-testid="hud-money"
+      >
+        <span key={shake} className={cn('flex items-center gap-1.5', shake > 0 && 'animate-shake')}>
+          <Coins key={coinPop} className={cn('size-4 text-yellow-300', coinPop > 0 && 'animate-pop')} aria-hidden />
+          <span className={cn('font-display text-lg font-bold tabular-nums', game.cash < 0 ? 'text-rose-300' : 'text-white')}>
+            <AnimatedNumber value={game.cash} format={(n) => money(n)} />
+          </span>
+        </span>
+        <span className="block whitespace-nowrap text-[10px] font-semibold tabular-nums">{subtitle}</span>
+      </button>
+      <div className="pointer-events-none absolute left-full top-1 ml-1.5 flex flex-col gap-0.5">
+        {chips.map((c) => (
+          <span
+            key={c.id}
+            className={cn(
+              'animate-money-up whitespace-nowrap rounded-full px-1.5 py-0.5 font-display text-xs font-bold tabular-nums shadow-lg',
+              c.amount >= 0 ? 'bg-emerald-500/90 text-white' : 'bg-rose-500/90 text-white',
+            )}
+          >
+            {c.amount >= 0 ? '+' : '−'}
+            {money(Math.abs(c.amount))}
+          </span>
+        ))}
+      </div>
+      {open && <CashPanel game={game} pending={pending} />}
     </div>
   );
 }

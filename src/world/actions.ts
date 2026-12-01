@@ -74,6 +74,13 @@ const SPEAKERS: Record<string, Speaker> = {
   concorrente_fecha: { name: 'Dona Célia', role: 'Vizinha do bairro', gender: 'feminino' },
   chuva: { name: 'Seu Jorge', role: 'Zelador do prédio', gender: 'masculino' },
   parceria: { name: 'Lucas', role: 'Dono do negócio vizinho', gender: 'masculino' },
+  combustivel: { name: 'Sr. Augusto', role: 'Fornecedor', gender: 'masculino' },
+  desabastecimento: { name: 'Sr. Augusto', role: 'Fornecedor', gender: 'masculino' },
+  grande_investimento: { name: 'Caio Lopes', role: 'Repórter', gender: 'masculino' },
+  novos_moradores: { name: 'Dona Célia', role: 'Vizinha do bairro', gender: 'feminino' },
+  obra_rua: { name: 'Eng. Raquel', role: 'Engenheira da prefeitura', gender: 'feminino' },
+  taxa_municipal: { name: 'Fiscal Moura', role: 'Fiscalização municipal', gender: 'masculino' },
+  feira_regional: { name: 'Rafa', role: 'Consultor de vendas', gender: 'masculino' },
 };
 
 export function speakerFor(eventId: string): Speaker {

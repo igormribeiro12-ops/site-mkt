@@ -12,7 +12,6 @@ import {
   LOGISTICS_PER_STATE,
   ROLES,
   SAVINGS_RATE,
-  TAX_RATE,
   TOOLS_COST,
   getChannel,
   getDifficulty,
@@ -26,6 +25,10 @@ import { branchesMonthlyCost, expansionCompetition, marketReach, presentStates, 
 import { clamp } from './format';
 import { furnitureTotals } from './furniture';
 import { rngFor } from './rng';
+import { closePoliticsMonth, policyModifier } from './politics';
+import { accrue13, closeLaborMonth, thirteenthShare } from './labor';
+import { INVENTORY_RULES, inventoryOf, isPerishable, receiveOrders, supplyIndex } from './inventory';
+import { accrueTax, closeFiscalMonth, fiscalDebt, taxRate } from './taxes';
 import type {
   Campaign,
   CampaignResult,
@@ -41,8 +44,9 @@ import type {
 export const DAYS_PER_MONTH = 10;
 const DT = 1 / DAYS_PER_MONTH;
 
+/** Efeitos temporários (eventos) somados às políticas da prefeitura. */
 export function modifierTotal(state: GameState, kind: ModifierKind): number {
-  return state.modifiers.filter((m) => m.kind === kind).reduce((sum, m) => sum + m.value, 0);
+  return state.modifiers.filter((m) => m.kind === kind).reduce((sum, m) => sum + m.value, 0) + policyModifier(state, kind);
 }
 
 export function employeeCount(state: GameState): number {
@@ -51,7 +55,7 @@ export function employeeCount(state: GameState): number {
 
 export function totalDebt(state: GameState): number {
   const loans = state.loans.reduce((sum, l) => sum + l.balance, 0);
-  return loans + Math.max(0, -state.cash);
+  return loans + Math.max(0, -state.cash) + fiscalDebt(state);
 }
 
 /** Índice de custos: a inflação encarece produção, aluguel e ferramentas a cada mês. */
@@ -157,6 +161,7 @@ export function unitCost(state: GameState): number {
     getSupplier(state.supplier).costMult *
     logisticsFactor(state) *
     costIndex(state) *
+    supplyIndex(state) *
     (1 + modifierTotal(state, 'unitCost'))
   );
 }
@@ -302,7 +307,9 @@ export interface SimulationOptions {
 const zeroCosts = (): CostBreakdown => ({ variable: 0, salaries: 0, rent: 0, tools: 0, marketing: 0, taxes: 0, interest: 0, loan: 0, services: 0 });
 
 /** Simula um dia útil. Não avança o calendário: isso é feito pelo motor do jogo. */
-export function simulateDay(state: GameState, options: SimulationOptions = {}): { state: GameState; day: DayResult } {
+export function simulateDay(input: GameState, options: SimulationOptions = {}): { state: GameState; day: DayResult } {
+  // Entregas de compras que chegaram hoje entram no estoque antes de abrir a loja.
+  const state = receiveOrders(input);
   const seg = getSegment(state.company.segment);
   const diff = getDifficulty(state.player.difficulty);
   const rng = rngFor(state.seed, state.month * 100 + (state.world?.day ?? 1), 1);
@@ -353,12 +360,16 @@ export function simulateDay(state: GameState, options: SimulationOptions = {}): 
   const monthlyCap = capacity(state);
   const cap = monthlyCap * DT * (1 + Math.min(0.2, 0.02 * work.production));
   const orders = newDemand + returning;
-  const unitsSold = Math.min(orders, cap);
+  const tMult = ticketMultiplier(state);
+  // Com compras planejadas, só se vende o que há no estoque.
+  const inv = inventoryOf(state);
+  const canSell = Math.min(orders, cap);
+  const unitsSold = inv.auto ? canSell : Math.min(canSell, inv.units / tMult);
+  const stockLost = canSell - unitsSold;
   const fulfillment = orders > 0 ? unitsSold / orders : 1;
   const unmet = orders - unitsSold;
   const newServed = newDemand * fulfillment;
 
-  const tMult = ticketMultiplier(state);
   const ticket = effectivePrice(state) * tMult * (1 - loyalty.discount);
   const revenue = unitsSold * ticket;
   const uCost = unitCost(state);
@@ -401,17 +412,29 @@ export function simulateDay(state: GameState, options: SimulationOptions = {}): 
   const awarenessMonthly = raw.reduce((s, r) => s + r.est.awareness, 0);
   const reach = (raw.reduce((s, r) => s + r.est.reach, 0) + organicVisitors) * DT;
 
+  // --- Estoque ----------------------------------------------------------------
+  // O estoque comprado antes é usado primeiro (custo médio, já pago); o que faltar,
+  // a reposição automática compra do fornecedor local na hora.
+  const used = unitsSold * tMult;
+  const fromStock = Math.min(used, inv.units);
+  const boughtNow = used - fromStock;
+  let stockLeft = inv.units - fromStock;
+  const spoiled = isPerishable(state.company.segment) ? stockLeft * INVENTORY_RULES.spoilage : 0;
+  stockLeft -= spoiled;
+  const stockCost = (fromStock + spoiled) * inv.avgCost;
+  const ranOut = !inv.auto && inv.units >= 0.5 && stockLeft < 0.5;
+
   // --- Custos do dia ------------------------------------------------------------
   const planned = plannedCosts(state);
   const costs: CostBreakdown = {
     ...zeroCosts(),
-    variable: unitsSold * uCost * tMult,
+    variable: boughtNow * uCost + stockCost,
     salaries: planned.salaries * DT,
     rent: planned.rent * DT,
     tools: planned.tools * DT,
     marketing: planned.marketing * DT,
     services: planned.services * DT,
-    taxes: revenue * TAX_RATE,
+    taxes: revenue * taxRate(state),
     interest: state.cash < 0 ? -state.cash * diff.overdraftInterest * interestFactor(state) * DT : 0,
   };
   const totalCosts = costs.variable + costs.salaries + costs.rent + costs.tools + costs.marketing + costs.services + costs.taxes + costs.interest;
@@ -419,8 +442,12 @@ export function simulateDay(state: GameState, options: SimulationOptions = {}): 
 
   // --- Atualização do estado ------------------------------------------------------
   const retention = clamp(0.55 + (satisfaction / 100) * 0.35 + loyalty.retention, 0.5, 0.95);
+  // O imposto do dia fica no caixa até a declaração do mês (é dinheiro do fisco!).
   // Resgate automático: a aplicação cobre o caixa negativo.
-  let cash = state.cash + profit;
+  // O estoque usado já tinha sido pago na compra: não sai do caixa de novo.
+  // O 13º do dia também fica guardado no caixa até o mês de pagamento.
+  const provision13 = thirteenthShare(costs.salaries);
+  let cash = state.cash + profit + costs.taxes + stockCost + provision13;
   let savings = state.savings ?? 0;
   if (cash < 0 && savings > 0) {
     const cover = Math.min(savings, -cash);
@@ -430,8 +457,14 @@ export function simulateDay(state: GameState, options: SimulationOptions = {}): 
   const leadsConverted = leadNewRaw * DT * noise * satFactor;
   const followersGained = followersFromCampaigns + 250 * marketers * socialMod * DT + newServed * 0.3;
   const next: GameState = {
-    ...state,
+    ...accrue13(accrueTax(state, revenue, costs.taxes), provision13),
     cash,
+    inventory: {
+      ...inv,
+      units: stockLeft,
+      lostThisMonth: inv.lostThisMonth + stockLost,
+      notices: ranOut ? [...inv.notices, 'O estoque acabou! Sem mercadoria, os clientes vão embora sem comprar. Faça um pedido ou ligue a reposição automática.'] : inv.notices,
+    },
     savings,
     satisfaction,
     reputation: clamp(state.reputation + ((satisfaction - 55) * 0.1 + Math.min(3, awarenessMonthly * 0.1)) * DT, 0, 100),
@@ -455,6 +488,7 @@ export function simulateDay(state: GameState, options: SimulationOptions = {}): 
       unitsSold,
       orders,
       unmetOrders: unmet,
+      stockLost,
       newCustomers: newServed,
       newFromCampaigns: campaignNewRaw * DT * noise * satFactor * fulfillment,
       newFromOrganic: organicNewRaw * DT * noise * satFactor * fulfillment,
@@ -519,7 +553,9 @@ export function addDay(acc: DayResult | null, d: DayResult): DayResult {
 export type BaseReport = Omit<MonthReport, 'insights' | 'concept' | 'achievements' | 'levelUp' | 'goal'>;
 
 /** Fecha o mês: parcelas de empréstimos, efeitos temporários e relatório. */
-export function closeMonth(state: GameState, acc: DayResult, cashStart: number): { state: GameState; report: BaseReport } {
+export function closeMonth(before: GameState, acc: DayResult, cashStart: number): { state: GameState; report: BaseReport } {
+  // Impostos (multas, dívida ativa) e prefeitura (eleições) fecham antes do caixa do mês.
+  const state = closeLaborMonth(closePoliticsMonth(closeFiscalMonth(before, before.month), before.month), before.month);
   const diff = getDifficulty(state.player.difficulty);
   let loanInterest = 0;
   let principalPaid = 0;
@@ -546,6 +582,7 @@ export function closeMonth(state: GameState, acc: DayResult, cashStart: number):
 
   const next: GameState = {
     ...state,
+    inventory: state.inventory ? { ...state.inventory, lostThisMonth: 0 } : state.inventory,
     cash: cashEnd,
     loans,
     modifiers,

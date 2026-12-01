@@ -1,5 +1,6 @@
 // Jogadores automáticos usados para testar o equilíbrio da simulação.
 
+import { fileHonestly } from '../game/taxes';
 import {
   BRANCH_UNLOCK,
   CHANNELS,
@@ -187,6 +188,7 @@ export function play(segment: SegmentId, strategy: Strategy, difficulty: Difficu
   for (let i = 0; i < MONTH_LIMIT + 2 && s.phase === 'playing'; i++) {
     s = strategy(s);
     s = advanceMonth(s).state;
+    s = fileHonestly(s);
     s = handleEvent(s);
   }
   return {

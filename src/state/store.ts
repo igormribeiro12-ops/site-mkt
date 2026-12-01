@@ -67,6 +67,8 @@ export interface UiState {
   buildItem: string | null;
   editMode: boolean;
   pendingRevenue: number;
+  /** Extrato do caixa aberto (no topo da tela). */
+  cashOpen: boolean;
   monthReportOpen: boolean;
   missionFlash: string | null;
 }
@@ -83,6 +85,7 @@ export const uiStore = createStore<UiState>({
   buildItem: null,
   editMode: false,
   pendingRevenue: 0,
+  cashOpen: false,
   monthReportOpen: false,
   missionFlash: null,
 });

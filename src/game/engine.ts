@@ -44,9 +44,14 @@ import { getFurniture, ROOM_SIZES, starterLayout } from './furniture';
 import { canPlace } from './layout';
 import { completeMissions, isUnlocked, type MissionDef } from './missions';
 import { rngFor } from './rng';
+import { emptyFiscal, isFiscalRegular } from './taxes';
+import { initialPolitics } from './politics';
+import { emptyLabor, laborOf } from './labor';
+import { type SourceTier, emptyInventory, placeOrder } from './inventory';
 import {
   DAYS_PER_MONTH,
   addDay,
+  capacity,
   closeMonth,
   creditScale,
   debtLimit,
@@ -55,6 +60,7 @@ import {
   simulateDay,
   simulateMonth,
   totalDebt,
+  unitCost,
   type BaseReport,
 } from './simulation';
 import type {
@@ -207,8 +213,10 @@ export function createGame(d: SetupDraft, seed = newSeed()): GameState {
     tutorialDone: false,
     unseenReport: false,
   };
+  // A prefeitura já tem um governo no começo da partida; o primeiro mês de impostos começa zerado.
+  const withCity: GameState = { ...state, fiscal: emptyFiscal(), politics: initialPolitics(state), inventory: emptyInventory(), labor: emptyLabor() };
   // A primeira missão ("Crie sua primeira empresa") é cumprida ao abrir a empresa.
-  const opened = completeMissions(state).state;
+  const opened = completeMissions(withCity).state;
   return log(
     opened,
     'setup',
@@ -229,7 +237,9 @@ export function meetsLevel(s: GameState, level: number): boolean {
     (req.satisfaction === undefined || s.satisfaction >= req.satisfaction) &&
     (req.employees === undefined || employeeCount(s) >= req.employees) &&
     (req.cities === undefined || presentCities(s).size >= req.cities) &&
-    (req.states === undefined || presentStates(s).size >= req.states)
+    (req.states === undefined || presentStates(s).size >= req.states) &&
+    // Regularidade fiscal: empresa com pendência na Receita não sobe de fase.
+    isFiscalRegular(s)
   );
 }
 
@@ -257,8 +267,10 @@ export function isVictory(s: GameState): boolean {
 
 export function defeatReason(s: GameState): string | null {
   const overdraft = overdraftLimit(s);
-  if (s.cash < -overdraft)
-    return `Falência: o caixa ficou em ${money(s.cash)}, além do limite do cheque especial (${money(-overdraft)}). Sem dinheiro para pagar as contas, a empresa fechou.`;
+  // O 13º guardado já pertence à equipe: conta como caixa comprometido.
+  const committed = laborOf(s).provision13;
+  if (s.cash - committed < -overdraft)
+    return `Falência: o caixa ficou em ${money(s.cash)}${committed >= 1 ? `, com ${money(committed)} do 13º da equipe ainda a pagar,` : ''} além do limite do cheque especial (${money(-overdraft)}). Sem dinheiro para pagar as contas, a empresa fechou.`;
   const debt = totalDebt(s);
   const limit = debtLimit(s);
   if (debt > limit) return `Falência: as dívidas chegaram a ${money(debt)}, acima do limite de ${money(limit)}. Os credores pediram a falência da empresa.`;
@@ -614,7 +626,13 @@ export function loanPayment(amount: number, rate: number, months = 12): number {
   return (amount * rate) / (1 - (1 + rate) ** -months);
 }
 
+/** Compra de estoque: o custo vem do fornecedor local de hoje e o depósito cabe 2,5 meses de produção. */
+export function buyStock(state: GameState, tier: SourceTier, units: number): ActionResult {
+  return placeOrder(state, tier, units, unitCost(state), capacity(state), createId('pedido'));
+}
+
 export function takeLoan(state: GameState, amount: number): ActionResult {
+  if (!isFiscalRegular(state)) return { ok: false, error: 'O banco pediu a certidão negativa de débitos: regularize as pendências fiscais antes de pegar empréstimo.' };
   const limit = loanLimit(state);
   if (amount <= 0 || amount > limit) return { ok: false, error: `Limite disponível para empréstimo: ${money(limit)}.` };
   const rate = getDifficulty(state.player.difficulty).loanInterest;

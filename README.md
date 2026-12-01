@@ -2,7 +2,7 @@
 
 > *Sua ideia. Seu negócio. Seu império.*
 
-Jogo 2D de simulação de negócios para aulas de Marketing Digital. O aluno cria um personagem, abre uma pequena empresa com **R$ 10.000** de capital fictício e a vê crescer dentro de um cenário animado: anda pelo escritório, atende clientes, compra móveis, contrata funcionários, faz marketing, enfrenta eventos e expande pela cidade e depois pelo Brasil, com filiais em 52 cidades dos 27 estados.
+Jogo 2D de simulação de negócios para aulas de Marketing Digital. O aluno cria um personagem, abre uma pequena empresa com **R$ 10.000** de capital fictício e a vê crescer dentro de um cenário animado: anda pelo escritório, atende clientes, compra móveis, contrata funcionários, faz marketing, enfrenta eventos e expande pela cidade e depois pelo Brasil, com filiais em 55 cidades dos 27 estados. O cenário sugerido é **Canaã dos Carajás (PA)**.
 
 Tudo roda no navegador: **sem cadastro, sem servidor e sem APIs pagas**. A partida é salva automaticamente no `localStorage` do dispositivo. Toda a arte (personagens, móveis, prédios, efeitos) é desenhada pelo próprio código — não há imagens de terceiros.
 
@@ -34,13 +34,14 @@ A pasta `dist/` é um site estático: pode ser publicada no GitHub Pages, Netlif
 | Janelas | **1** Construir · **2** Contratar · **3** Comprar · **4** Marketing · **5** Empresa · **6** Missões · **7** Brasil |
 | Tempo | **P** pausa · botões 1x / 2x / 4x no topo |
 | Menu | **Esc** |
+| Cidade 3D | **Shift** corre · arraste para girar a câmera · roda do mouse aproxima |
 
 ### O começo
 
 1. **Personagem e dificuldade:** fácil, normal, difícil ou lendário (mais crises, menos crédito e inflação mais alta a cada nível). Nome, sexo (masculino ou feminino, com opção de barba ou saia), tom de pele, cabelo, cor do cabelo, estilo, roupa e **personalidade empreendedora** (criativo, negociador, organizado ou visionário — cada uma dá um bônus). Os moradores, clientes e funcionários também são homens e mulheres.
 2. **Empresa:** 13 tipos de negócio — tecnologia, alimentação, lanchonete, moda, beleza, barbearia, pet shop, academia, educação, comércio, assistência técnica, serviços e entretenimento — com nome, produto, slogan, descrição e diferencial. O **assistente de ideias** sugere cada campo (ou preenche todos de uma vez) sem usar internet.
 3. **Escritório inicial:** mesa com computador, cadeira, porta, janelas, decoração e os primeiros móveis do seu tipo de negócio (fogão e mesa para restaurante, chapa para lanchonete, cadeira de barbeiro, banho e tosa, esteiras de academia, bancada de reparos…).
-4. **Cidade-sede:** qualquer uma das 52 cidades do mapa. Ela define o seu estado e a sua região (onde as filiais liberam primeiro).
+4. **Cidade-sede:** qualquer uma das 55 cidades do mapa — a sugerida é Canaã dos Carajás (PA), com Parauapebas e Marabá ao lado (populações do Censo 2022). Ela define o seu estado e a sua região (onde as filiais liberam primeiro).
 5. A **mentora** do bairro explica o básico e as **missões** guiam os primeiros passos.
 
 ### O dia a dia
@@ -51,7 +52,8 @@ A pasta `dist/` é um site estático: pode ser publicada no GitHub Pages, Netlif
 - **Computador da empresa:** o sistema de gestão com painel, consultor, mercado, campanhas, vendas, produto e preço, equipe, mapa do Brasil, finanças e conquistas.
 - **Desafio do mês:** a partir do 2º mês, uma meta nova (clientes, faturamento, lucro, satisfação ou seguidores) calibrada pelo mês anterior, com prêmio em dinheiro e reputação.
 - **Consultor da empresa:** no painel do computador, analisa os números e simula dezenas de decisões nos próximos 3 meses (campanhas em cada canal, contratações, preço, móveis, ampliação, pausar campanhas ruins, quitar dívidas). Mostra o que é urgente, as melhores oportunidades com o ganho estimado e dicas do dia, cada uma com um botão para agir. Tudo calculado no navegador, sem serviço externo.
-- **Fechamento:** no fim do dia o resultado aparece no cenário; a cada 10 dias o mês fecha com um **relatório educativo**.
+- **Fechamento:** às 18h sai o **cupom do caixa**, linha por linha: vendas, mercadoria, salários, aluguel, marketing, impostos e juros, o resultado do dia, as vendas perdidas por falta de capacidade e o resultado do mês até ali. A cada 10 dias o mês fecha com um **relatório educativo**.
+- **Dinheiro na mão:** cada venda faz som de moedas, cada gasto aparece como "−R$" subindo do saldo, e o caixa pisca em vermelho quando só cobre poucos dias de despesas. Clicar no saldo abre o **extrato da empresa**: caixa, aplicação, dívidas, fôlego do caixa (quantos dias ele aguenta sem vendas), entradas e saídas do mês e todas as últimas movimentações com o motivo. Os sons podem ser desligados no próprio extrato.
 
 ### Crescer
 
@@ -61,12 +63,19 @@ A pasta `dist/` é um site estático: pode ser publicada no GitHub Pages, Netlif
 - **Comprar:** ampliar o escritório, conquistar a cidade toda (libera o centro da cidade), abrir unidades em outros bairros, investir em qualidade, lançar produtos, escolher o fornecedor (econômico, padrão ou premium) e ajustar o preço.
 - **Mapa do Brasil (tecla 7):** os 27 estados em um mapa por regiões. Filiais no seu estado e na sua região liberam no nível 4; no resto do país, no nível 5. Cada filial traz o mercado da cidade (que cresce com a população), cobra aluguel e equipe local e leva 3 meses para render tudo. Estado novo paga inscrição estadual; região nova, um centro de distribuição; cada estado a mais encarece a logística. Filiais podem ser fechadas, com parte do investimento de volta.
 - **Finanças:** aplicação financeira (rende todo mês e cobre o caixa negativo sozinha), seguro empresarial (devolve 60% do prejuízo de eventos ruins), programa de fidelidade (cartão ou clube VIP) e empréstimos com limite que cresce com o nível.
-- **Mais difícil:** a inflação sobe custos e preços do mercado todo mês, os impostos são de 8%, os clientes ficam mais exigentes e os concorrentes reagem quando a empresa cresce.
+- **Impostos (app Impostos do computador):** o imposto das vendas fica guardado no caixa durante o mês — é dinheiro do fisco. No fechamento abre o **período de declaração**: o jogador confere as vendas registradas, informa o faturamento e paga a guia até o fim do mês seguinte. Não entregar vira **pendência** com multa e juros (conta como dívida, o banco nega empréstimo e a empresa não sobe de fase). Declarar menos do que vendeu pode cair na **fiscalização**, que cobra a diferença com multa de 75% e tira reputação. A alíquota sobe com a receita dos últimos 12 meses (8% → 9,5% → 11,5%) e a tela mostra quanto da guia vai para a União, o estado (ICMS) ou o município (ISS). É um modelo **simplificado e educativo** inspirado no Simples Nacional, não serve para impostos reais; todas as regras ficam em `src/game/taxes.ts` (`TAX_RULES`).
+- **Estoque e compras (app Estoque e compras):** o preço de compra das mercadorias oscila mês a mês (safra, combustível, procura) além da inflação. Na **reposição automática** (padrão) o distribuidor local entrega conforme as vendas. Nas **compras planejadas** o jogador escolhe o fornecedor — na própria cidade, na capital do estado ou num polo nacional (mais barato, mas com frete e entrega mais demorada) —, paga no pedido e espera a carga. Sem estoque não há venda; o depósito tem limite e produtos de alimentação estragam parados. As cidades são reais; preços e fornecedores são simulados (`src/game/inventory.ts`).
+- **Prefeitura e eleições (app Prefeitura e prédio na cidade):** a cidade da sede tem um governo com 3 políticas que mudam a economia de verdade — procura, aluguel, custo de produção e frete, produtividade, conversão e o ISS (imposto municipal, que só afeta quem presta serviços; comércio paga ICMS ao estado). Obras demoram meses para render e promessas sem orçamento só saem em parte. A cada 12 meses há eleição: 3 meses de campanha com candidatos e partidos **fictícios**, propostas, debate, pesquisas, estimativa do efeito de cada proposta no lucro da empresa, voto do jogador (empresas não doam para campanhas) e apuração. O vencedor toma posse e as políticas dele passam a valer. Nenhum candidato é bom ou ruim por si: os efeitos vêm das regras em `src/game/politics.ts`.
+- **Folha e encargos (Equipe):** o custo de cada funcionário aparece dividido em salário, FGTS, provisão de férias + 1/3 e provisão do 13º. O 13º fica guardado no caixa mês a mês e sai de uma vez nos meses 12, 24, 36… — e, por ser dinheiro da equipe, conta como caixa comprometido no limite de falência. No Simples Nacional o INSS patronal já está na guia de impostos (`src/game/labor.ts`).
+- **Eventos da cidade:** os eventos econômicos dependem da situação (estoque protege da falta de produto; quem compra de longe sente mais o combustível) e das políticas da prefeitura (governo de obras traz mais obras na rua e bairros novos; incentivo a empresas atrai investimentos).
+- **Dívida ativa:** pendência fiscal que fica 2 meses sem pagar é bloqueada pela Justiça direto no caixa da empresa.
+- **Mais difícil:** a inflação sobe custos e preços do mercado todo mês, os impostos começam em 8%, os clientes ficam mais exigentes e os concorrentes reagem quando a empresa cresce.
 - **Cidade:** saia pela porta para o bairro: banco (empréstimos), gráfica (panfletos), agência criativa, loja de móveis, imobiliária e, mais tarde, centro de eventos, centro empresarial, filiais, outdoor e a torre da empresa. A sede cresce em andares com a empresa.
+- **Cidade em 3D:** a rua é em 3D, com câmera em terceira pessoa: avenida com lojas de fachada, calçadas, faixas de pedestres, carros, pedestres, bairros, galpões, serra ao fundo, ciclo de dia e noite (janelas e postes acendem) e chuva. É uma representação **aproximada e fictícia** de uma cidade média do sudeste do Pará. Sem aceleração de vídeo a cidade volta para o 2D; `?cidade=2d` ou `?cidade=3d` no endereço força um dos dois.
 
 ### Eventos
 
-São 23 eventos (concorrente novo, post viral, crise de custos, fornecedor, investidor-anjo, fiscalização, imprensa, pedido grande, greve dos caminhoneiros, rede rival na sua filial, incentivo fiscal estadual e outros). Um personagem vem até você e conversa; cada escolha tem consequências explicadas.
+São 30 eventos (concorrente novo, alta dos combustíveis, falta de produto no mercado, grande investimento chegando à região, bairro novo, obra fechando a rua, reajuste de taxa municipal, feira de negócios regional, post viral, crise de custos, fornecedor, investidor-anjo, fiscalização, imprensa, pedido grande, greve dos caminhoneiros, rede rival na sua filial, incentivo fiscal estadual e outros). Um personagem vem até você e conversa; cada escolha tem consequências explicadas.
 
 ### Fases da empresa
 
@@ -106,6 +115,7 @@ O material de apoio sobre Marketing Digital continua em [`public/aula.html`](pub
 src/
   game/         regras: dados, simulação diária, móveis, missões, eventos, conquistas, pontuação e ações
   world/        motor 2D (Phaser): cenas do escritório e da cidade, personagens, relógio, arte gerada em canvas
+  world3d/      cidade 3D (Three.js): planta da cidade, modelos e texturas gerados no código, câmera e pedestres
   state/        estado compartilhado entre o jogo 2D e a interface, salvamento automático e avisos
   screens/      tela inicial, criação de personagem e empresa, HUD, barra de ferramentas, janelas e relatório final
   components/   componentes visuais (logotipo, gráficos, painéis, modais)
@@ -114,4 +124,4 @@ src/
 
 Em desenvolvimento (`npm run dev`), `art-preview.html` mostra toda a arte do jogo e o console expõe `__tycoon.quickStart('alimentacao')` para começar uma partida de teste.
 
-Tecnologias: Phaser 3, React, TypeScript, Tailwind CSS, Lucide Icons, Recharts e Vite. Se o navegador não tiver aceleração de vídeo, o jogo desenha com Canvas 2D automaticamente.
+Tecnologias: Phaser 3, Three.js, React, TypeScript, Tailwind CSS, Lucide Icons, Recharts e Vite. Se o navegador não tiver aceleração de vídeo, o jogo desenha com Canvas 2D automaticamente.

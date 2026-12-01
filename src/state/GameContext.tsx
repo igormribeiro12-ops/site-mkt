@@ -5,6 +5,8 @@ import type { GameState, SetupDraft } from '../game/types';
 import { applyGameAction } from '../world/actions';
 import { clearClock, clearDraft, clearGame, loadClock, loadDraft, loadGame, saveClock, saveDraft, saveGame } from './storage';
 import { gameStore, patchUi, uiStore, type UiState } from './store';
+import { startLedger } from './ledger';
+import { unlockAudioOnGesture } from '../world/sound';
 
 interface GameContextValue {
   game: GameState | null;
@@ -39,6 +41,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const game = useSyncExternalStore(gameStore.subscribe, gameStore.get);
   const [draft, setDraftState] = useState<SetupDraft>(() => loadDraft());
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+
+  // Extrato do caixa e liberação do som (o navegador pede um clique antes).
+  useEffect(() => {
+    unlockAudioOnGesture();
+    return startLedger();
+  }, []);
 
   // Salvamento automático (com um pequeno intervalo para não gravar a cada quadro).
   useEffect(() => {

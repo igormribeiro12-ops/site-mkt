@@ -5,9 +5,11 @@ import { App } from '../App';
 import { advanceMonth, createGame } from '../game/engine';
 import type { GameState } from '../game/types';
 import { SAVE_KEY } from '../state/storage';
-import { gameStore, uiStore } from '../state/store';
+import { gameStore, patchUi, uiStore } from '../state/store';
 import { closeBusinessDay } from '../world/dayCycle';
 import { openEventDialog } from '../world/actions';
+import { fileHonestly, fiscalOf } from '../game/taxes';
+import { politicsOf } from '../game/politics';
 import { balanced, draft, play } from './bots';
 
 // O cenário 2D (Phaser) não roda no jsdom: troca por um quadro vazio.
@@ -364,5 +366,91 @@ describe('fim de jogo', () => {
     await user.click(screen.getByRole('button', { name: 'Apagar e começar' }));
     expect(window.localStorage.getItem(SAVE_KEY)).toBeNull();
     expect(screen.getByText('Quem é você?')).toBeInTheDocument();
+  });
+});
+
+describe('dinheiro: cupom do dia e extrato', () => {
+  it('fecha o caixa com cupom e registra a movimentação no extrato', async () => {
+    const user = setup();
+    seed(readyGame());
+    await continueGame(user);
+    act(() => void closeBusinessDay());
+    const receipt = screen.getByTestId('day-receipt');
+    expect(receipt).toHaveTextContent('FECHAMENTO DO CAIXA · DIA 1/10');
+    expect(receipt).toHaveTextContent('RESULTADO');
+    expect(receipt).toHaveTextContent('Aluguel e estrutura');
+
+    await user.click(screen.getByTestId('hud-money'));
+    const ledger = screen.getByTestId('cash-ledger');
+    expect(ledger).toHaveTextContent('Fechamento do dia 1');
+    expect(screen.getByTestId('cash-panel')).toHaveTextContent('Fôlego do caixa');
+  });
+
+  it('gastos aparecem no extrato com o motivo', async () => {
+    const user = setup();
+    seed(readyGame());
+    await continueGame(user);
+    act(() => gameStore.set({ ...game(), cash: game().cash - 450, decisions: [...game().decisions, { month: 1, kind: 'product', text: 'Comprou mesa de trabalho (R$ 450).' }] }));
+    await user.click(screen.getByTestId('hud-money'));
+    expect(screen.getByTestId('cash-ledger')).toHaveTextContent('Comprou mesa de trabalho');
+    expect(screen.getByTestId('cash-ledger')).toHaveTextContent('450');
+  });
+});
+
+describe('impostos', () => {
+  it('declara o faturamento pelo computador e paga a guia', async () => {
+    const user = setup();
+    const base = advanceMonth({ ...readyGame(), cash: 30_000 }).state;
+    const withOpen = { ...base, unseenReport: false, pendingEvent: null, fiscal: { ...fiscalOf(base), open: { month: 1, revenue: 5000, tax: 400, rate: 0.08, dueMonth: 2 } } };
+    seed(withOpen);
+    await continueGame(user);
+    expect(screen.getByTestId('hud-tax')).toHaveTextContent('Prazo: fim do mês 2');
+    await user.click(screen.getByTestId('hud-tax'));
+    await user.click(await screen.findByRole('button', { name: 'Usar o registrado' }));
+    const cash = game().cash;
+    await user.click(screen.getByRole('button', { name: /Enviar declaração/ }));
+    expect(game().cash).toBeCloseTo(cash - 400, 2);
+    expect(fiscalOf(game()).open).toBeNull();
+    expect(screen.getByText('Histórico de declarações')).toBeInTheDocument();
+  });
+});
+
+describe('prefeitura', () => {
+  it('mostra o governo, os candidatos, o debate e registra o voto', async () => {
+    const user = setup();
+    let s: GameState = { ...readyGame(), cash: 50_000 };
+    for (let i = 0; i < 9; i++) {
+      s = advanceMonth(s).state;
+      if (s.pendingEvent) s = { ...s, pendingEvent: null };
+      s = fileHonestly(s);
+    }
+    seed({ ...s, unseenReport: false });
+    await continueGame(user);
+    act(() => patchUi({ panel: 'computer', computerApp: 'prefeitura' }));
+    expect(await screen.findByRole('heading', { name: /Prefeitura de/ })).toBeInTheDocument();
+    const cards = screen.getAllByTestId('candidate');
+    expect(cards).toHaveLength(3);
+    await user.click(screen.getByRole('button', { name: 'Assistir ao debate' }));
+    expect(screen.getByTestId('debate')).toHaveTextContent('Minha prioridade');
+    await user.click(within(cards[1]).getByRole('button', { name: 'Votar' }));
+    expect(politicsOf(game()).election?.playerVote).toBeTruthy();
+    expect(screen.getByText('Você já votou')).toBeInTheDocument();
+  });
+});
+
+describe('estoque', () => {
+  it('troca para compras planejadas e faz um pedido a um fornecedor', async () => {
+    const user = setup();
+    seed({ ...readyGame(), cash: 30_000 });
+    await continueGame(user);
+    act(() => patchUi({ panel: 'computer', computerApp: 'estoque' }));
+    await user.click(await screen.findByRole('button', { name: 'Compras planejadas' }));
+    expect(game().inventory?.auto).toBe(false);
+    const cash = game().cash;
+    const row = screen.getByTestId('source-local');
+    await user.click(within(row).getAllByRole('button')[1]);
+    expect(game().cash).toBeLessThan(cash);
+    expect(game().inventory?.orders).toHaveLength(1);
+    expect(screen.getByText(/un\. de /)).toBeInTheDocument();
   });
 });

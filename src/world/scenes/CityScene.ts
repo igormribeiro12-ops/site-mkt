@@ -8,16 +8,17 @@ import { homeUnits, presentStates } from '../../game/expansion';
 import { getEvent } from '../../game/events';
 import { money } from '../../game/format';
 import { findPath } from '../../game/layout';
-import { competitionLevel, valuation } from '../../game/simulation';
 import type { GameState } from '../../game/types';
 import { gameStore, patchUi, uiStore } from '../../state/store';
-import { doQuickAction, openEventDialog, say, speakerFor } from '../actions';
+import { openEventDialog, speakerFor } from '../actions';
+import { placeOptions } from '../cityPlaces';
 import { withGender } from '../roleLooks';
 import { type Look, randomLook } from '../art/characters';
 import { type BuildingIcon, type BuildingSpec, billboardArt, buildingArt, buildingHeight, fenceArt, fountainArt, tentArt } from '../art/cityArt';
 import { hashRandom } from '../art/draw';
 import { T } from '../art/furnitureArt';
 import { EV, bus } from '../bus';
+import { sfx } from '../sound';
 import { CLOSE, isBusinessHours, lightingAt } from '../clock';
 import { planCustomers } from '../customerPlan';
 import { remainingDayFraction, tickClock } from '../dayCycle';
@@ -61,6 +62,7 @@ const LOTS: Lot[] = [
   { id: 'hq', x: 1, w: 5, band: 1 },
   { id: 'banco', x: 7, w: 4, band: 1 },
   { id: 'grafica', x: 11, w: 3, band: 1 },
+  { id: 'prefeitura', x: 14, w: 4, band: 1 },
   { id: 'agencia', x: 18, w: 4, band: 1 },
   { id: 'moveis', x: 23, w: 4, band: 1 },
   { id: 'imobiliaria', x: 28, w: 3, band: 1 },
@@ -339,6 +341,8 @@ export class CityScene extends Phaser.Scene {
         return { w: lot.w, floors: 2, wall: '#e2e8f0', roof: '#334155', sign: 'Banco do Bairro', signColor: '#1d4ed8', icon: 'bank', doorCol: 1 };
       case 'grafica':
         return { w: lot.w, floors: 1, wall: '#fde68a', roof: '#92400e', awning: '#f97316', sign: 'Gráfica Rápida', signColor: '#ea580c', icon: 'print', doorCol: 1 };
+      case 'prefeitura':
+        return { w: lot.w, floors: 2, wall: '#f5f0e1', roof: '#14532d', sign: 'Prefeitura', signColor: '#166534', icon: 'flag', doorCol: 2 };
       case 'agencia':
         return { w: lot.w, floors: 2, wall: '#fbcfe8', roof: '#831843', sign: 'Agência Criativa', signColor: '#db2777', icon: 'megaphone', doorCol: 1 };
       case 'moveis':
@@ -409,64 +413,7 @@ export class CityScene extends Phaser.Scene {
   }
 
   private optionsFor(id: string, _icon: BuildingIcon): Building['options'] {
-    const s = () => this.state;
-    switch (id) {
-      case 'hq':
-        return [{ label: 'Entrar na empresa', run: () => this.goToOffice() }];
-      case 'banco':
-        return [
-          { label: 'Falar sobre empréstimos', run: () => patchUi({ panel: 'computer', computerApp: 'financas' }) },
-          {
-            label: 'Perguntar sobre o saldo',
-            run: () => say('Gerente do banco', `Seu saldo atual é de ${money(s().cash)}. Empréstimos ajudam a crescer, mas os juros pesam no caixa: use com cuidado!`, 'Banco do Bairro'),
-          },
-        ];
-      case 'grafica':
-        return [{ label: 'Imprimir e distribuir panfletos (R$ 300)', run: () => doQuickAction('panfletos') }];
-      case 'agencia':
-        return [
-          { label: 'Planejar campanhas de marketing', run: () => patchUi({ panel: 'marketing' }) },
-          { label: 'Contratar um influenciador', run: () => doQuickAction('influencer') },
-        ];
-      case 'moveis':
-        return [{ label: 'Ver o catálogo de móveis', run: () => patchUi({ panel: 'build' }) }];
-      case 'imobiliaria':
-        return [
-          { label: 'Ampliar ou expandir a empresa', run: () => patchUi({ panel: 'shop' }) },
-          { label: 'Abrir filiais pelo Brasil (mapa)', run: () => patchUi({ panel: 'map' }) },
-        ];
-      case 'rival':
-        return [
-          {
-            label: 'Espiar o concorrente',
-            run: () => {
-              const comp = competitionLevel(s());
-              say(
-                'Vitrine do concorrente',
-                `A concorrência no seu mercado está em ${Math.round(comp)}/100. Para não perder clientes, cuide da qualidade, do atendimento e de um preço justo — e não pare de divulgar.`,
-                'Concorrente',
-              );
-            },
-          },
-        ];
-      case 'eventos':
-        return [{ label: 'Montar estande na feira (R$ 1.500)', run: () => doQuickAction('feira') }];
-      case 'empresarial':
-        return [
-          {
-            label: 'Reunião com investidores',
-            run: () =>
-              say(
-                'Helena Prado',
-                `Pelas minhas contas, sua empresa vale cerca de ${money(valuation(s()))}. Cresça a receita com lucro e a reputação, e o valor sobe junto!`,
-                'Investidora-anjo',
-              ),
-          },
-          { label: 'Ver finanças da empresa', run: () => patchUi({ panel: 'computer', computerApp: 'financas' }) },
-        ];
-      default:
-        return [{ label: 'Visitar a unidade', run: () => say('Gerente da unidade', 'Tudo funcionando por aqui! Esta unidade aumenta a capacidade de atendimento da empresa.', 'Nova unidade') }];
-    }
+    return placeOptions(id, () => this.state, () => this.goToOffice());
   }
 
   // --- Interação --------------------------------------------------------------------------
@@ -654,6 +601,7 @@ export class CityScene extends Phaser.Scene {
       }
       patchUi({ pendingRevenue: uiStore.get().pendingRevenue + this.value });
       this.coinBurst(hq.door.x, hq.door.y - 60, this.value);
+      sfx.sale(this.value);
       this.tweens.add({ targets: actor.sprite, alpha: 0, duration: 250, onComplete: () => this.removeWalker(w) });
     });
   }

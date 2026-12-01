@@ -115,6 +115,11 @@ export const CITIES: CityDef[] = [
   { id: 'manaus', name: 'Manaus', uf: 'AM', pop: 2.06, capital: true },
   { id: 'belem', name: 'Belém', uf: 'PA', pop: 1.3, capital: true },
   { id: 'santarem', name: 'Santarém', uf: 'PA', pop: 0.33 },
+  // Sudeste do Pará (região de Carajás), Censo 2022: Canaã dos Carajás 77.079,
+  // Parauapebas 266.424 e Marabá 266.533 habitantes.
+  { id: 'canaa-dos-carajas', name: 'Canaã dos Carajás', uf: 'PA', pop: 0.077 },
+  { id: 'parauapebas', name: 'Parauapebas', uf: 'PA', pop: 0.27 },
+  { id: 'maraba', name: 'Marabá', uf: 'PA', pop: 0.27 },
   { id: 'rio-branco', name: 'Rio Branco', uf: 'AC', pop: 0.36, capital: true },
   { id: 'porto-velho', name: 'Porto Velho', uf: 'RO', pop: 0.46, capital: true },
   { id: 'boa-vista', name: 'Boa Vista', uf: 'RR', pop: 0.41, capital: true },
@@ -123,6 +128,8 @@ export const CITIES: CityDef[] = [
 ];
 
 export const DEFAULT_HOME_CITY = 'sao-paulo';
+/** Cidade sugerida ao criar a empresa: o cenário principal do jogo. */
+export const FEATURED_CITY = 'canaa-dos-carajas';
 
 export function getCity(id: string): CityDef | undefined {
   return CITIES.find((c) => c.id === id);

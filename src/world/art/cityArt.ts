@@ -3,7 +3,7 @@
 import { OUTLINE, circle, ellipse, fillRound, floorShadow, line, makeCanvas, roundRect, shade } from './draw';
 import { T } from './furnitureArt';
 
-export type BuildingIcon = 'bank' | 'print' | 'megaphone' | 'sofa' | 'key' | 'star' | 'briefcase' | 'store' | 'rival' | 'home';
+export type BuildingIcon = 'bank' | 'print' | 'megaphone' | 'sofa' | 'key' | 'star' | 'briefcase' | 'store' | 'rival' | 'home' | 'flag';
 
 export interface BuildingSpec {
   /** Largura em tiles. */
@@ -84,6 +84,10 @@ function drawIcon(ctx: CanvasRenderingContext2D, icon: BuildingIcon, cx: number,
       ctx.fill();
       break;
     }
+    case 'flag':
+      ctx.fillRect(cx - 7, cy - 8, 1.6, 16);
+      ctx.fillRect(cx - 5.4, cy - 8, 12, 8);
+      break;
     case 'briefcase':
       ctx.fillRect(cx - 8, cy - 3, 16, 10);
       ctx.strokeRect(cx - 3, cy - 7, 6, 4);

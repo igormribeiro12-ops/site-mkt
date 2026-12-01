@@ -1,5 +1,10 @@
 // Tipos centrais do CONSTRUA SEU IMPÉRIO.
 
+import type { PoliticsState } from './politics';
+import type { FiscalState } from './taxes';
+import type { InventoryState } from './inventory';
+import type { LaborState } from './labor';
+
 export type SegmentId =
   | 'tecnologia'
   | 'alimentacao'
@@ -274,6 +279,8 @@ export interface DayResult {
   unitsSold: number;
   orders: number;
   unmetOrders: number;
+  /** Vendas perdidas por falta de estoque. */
+  stockLost?: number;
   newCustomers: number;
   newFromCampaigns: number;
   newFromOrganic: number;
@@ -370,6 +377,14 @@ export interface GameState {
   tutorialDone: boolean;
   /** Relatório do mês que acabou de ser simulado, ainda não visto pelo jogador. */
   unseenReport: boolean;
+  /** Impostos: apuração, declarações e pendências (partidas antigas não têm). */
+  fiscal?: FiscalState;
+  /** Prefeitura e eleições (partidas antigas ganham na primeira carga). */
+  politics?: PoliticsState;
+  /** Estoque e compras (partidas antigas começam na reposição automática). */
+  inventory?: InventoryState;
+  /** Encargos trabalhistas: 13º guardado e pago no mês 12, 24... */
+  labor?: LaborState;
 }
 
 export interface SetupDraft {

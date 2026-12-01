@@ -9,6 +9,7 @@ import { GameCanvas } from '../../world/GameCanvas';
 import { MonthReportModal } from '../game/MonthReportModal';
 import { PauseMenu } from '../game/PauseMenu';
 import { HowToPlay } from '../HowToPlay';
+import { DayReceipt } from './DayReceipt';
 import { DialogBox } from './DialogBox';
 import { Hud, setSpeed } from './Hud';
 import { BuildPanel } from './panels/BuildPanel';
@@ -88,6 +89,7 @@ export function PlayScreen({ onExit, onFinish }: { onExit: () => void; onFinish:
       <GameCanvas className="absolute inset-0" />
       <Hud />
       <Toolbar />
+      {!panel && <DayReceipt />}
       {(buildItem || editMode) && !panel && (
         <div className="pointer-events-none absolute inset-x-0 top-20 z-30 flex justify-center px-3">
           <p className="rounded-full border border-amber-300/40 bg-ink-950/85 px-4 py-2 text-center text-sm font-semibold text-amber-100 shadow-xl backdrop-blur animate-fade-in">

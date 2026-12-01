@@ -9,11 +9,14 @@ import {
   CalendarHeart,
   CloudLightning,
   CloudRain,
+  Construction,
   Factory,
   Flame,
+  Fuel,
   Gavel,
   Handshake,
   HandCoins,
+  Home,
   Landmark,
   MessageSquareWarning,
   Newspaper,
@@ -33,6 +36,8 @@ import { presentStates } from './expansion';
 import { clamp, money, num } from './format';
 import { getCity } from './geo';
 import { createId } from './id';
+import { inventoryOf } from './inventory';
+import { cityName, politicsOf } from './politics';
 import { rngFor } from './rng';
 import { competitionLevel, employeeCount, marketSize, modifierTotal, unitCost } from './simulation';
 import type { ConceptId, GameState, ModifierKind, RoleId } from './types';
@@ -997,6 +1002,232 @@ export const EVENTS: GameEventDef[] = [
         label: 'Deixar para depois',
         hint: 'Nada muda.',
         apply: (s) => ({ state: s, text: 'A papelada ficou para depois, e a oportunidade passou.' }),
+      },
+    ],
+  },
+  // --- Economia da cidade (combustível, abastecimento, investimentos, prefeitura) ---
+  {
+    id: 'combustivel',
+    title: 'Alta no preço dos combustíveis',
+    icon: Fuel,
+    tone: 'bad',
+    concept: 'fluxoCaixa',
+    description: (s) =>
+      `O diesel e a gasolina subiram nos postos. O frete encarece e as mercadorias que chegam a ${cityName(s)} ficam mais caras${inventoryOf(s).auto ? '' : ', principalmente as que vêm de longe'}.`,
+    eligible: (s) => s.month >= 3,
+    weight: (s) => 0.8 + (inventoryOf(s).orders.some((o) => o.source === 'nacional') ? 0.4 : 0),
+    choices: [
+      {
+        id: 'repassar',
+        label: 'Repassar o frete para o preço (+4%)',
+        hint: 'Mantém a margem; clientes sensíveis a preço podem sumir.',
+        apply: (s) => ({
+          state: mod({ ...s, price: Math.round(s.price * 1.04 * 100) / 100 }, 'unitCost', 0.08, 3, 'Combustível caro'),
+          text: 'Seu preço subiu 4% e a mercadoria está 8% mais cara por 3 meses. Quando o custo sobe para todo mundo, os concorrentes costumam repassar também.',
+        }),
+      },
+      {
+        id: 'rota',
+        label: 'Reorganizar entregas e rotas',
+        hint: 'R$ 700 em planejamento logístico: o aumento cai para 3%.',
+        cost: () => 700,
+        apply: (s) => ({
+          state: mod(pay(s, 700), 'unitCost', 0.03 * (1 - 0.3 * Math.min(1, s.employees.logistica)), 3, 'Combustível caro (rotas otimizadas)'),
+          text: 'Juntando entregas e escolhendo rotas melhores, o aumento ficou em torno de 3%. Logística é custo, e custo se gerencia.',
+        }),
+      },
+      {
+        id: 'absorver',
+        label: 'Absorver o aumento',
+        hint: 'Mercadoria 8% mais cara por 3 meses.',
+        apply: (s) => ({
+          state: mod(s, 'unitCost', 0.08, 3, 'Combustível caro'),
+          text: 'Você manteve o preço e aceitou lucrar menos por 3 meses. Acompanhe a margem de cada venda.',
+        }),
+      },
+    ],
+  },
+  {
+    id: 'desabastecimento',
+    title: 'Falta de produto no mercado',
+    icon: PackageX,
+    tone: 'bad',
+    concept: 'fluxoCaixa',
+    description: (s) => {
+      const stocked = !inventoryOf(s).auto && inventoryOf(s).units > 20;
+      return `Os distribuidores da região estão sem mercadoria e entregando pela metade.${stocked ? ' Ainda bem que você tem estoque no depósito!' : ' Quem não tem estoque vai ter dificuldade para atender.'}`;
+    },
+    eligible: (s) => s.month >= 3,
+    weight: () => 0.8,
+    choices: [
+      {
+        id: 'distante',
+        label: 'Comprar de um fornecedor de fora',
+        hint: 'R$ 1.200 em frete extra: produção normal, mercadoria 6% mais cara.',
+        cost: () => 1200,
+        apply: (s) => ({
+          state: mod(pay(s, 1200), 'unitCost', 0.06, 2, 'Desabastecimento (fornecedor de fora)'),
+          text: 'Você buscou mercadoria em outra cidade e não deixou faltar produto. Ter mais de um fornecedor reduz o risco do negócio.',
+        }),
+      },
+      {
+        id: 'racionar',
+        label: 'Atender só com o que chegar',
+        hint: 'Capacidade 20% menor por 2 meses (menos se você tiver estoque).',
+        apply: (s) => {
+          const inv = inventoryOf(s);
+          const cushion = !inv.auto && inv.units > 20 ? 0.12 : 0;
+          return {
+            state: mod(s, 'capacity', -(0.2 - cushion), 2, 'Desabastecimento'),
+            text: cushion
+              ? 'O estoque que você tinha segurou boa parte das vendas: a capacidade caiu só 8% por 2 meses. Estoque é seguro contra crise de abastecimento.'
+              : 'Sem mercadoria suficiente, você atende 20% menos por 2 meses. Clientes que não encontram o produto vão para o concorrente.',
+          };
+        },
+      },
+    ],
+  },
+  {
+    id: 'grande_investimento',
+    title: 'Grande investimento chegando à região',
+    icon: Factory,
+    tone: 'good',
+    concept: 'publicoAlvo',
+    description: (s) =>
+      `Uma grande empresa (fictícia) anunciou uma nova unidade perto de ${cityName(s)}. Vão chegar trabalhadores e renda nova, mas os aluguéis tendem a subir.`,
+    eligible: (s) => s.month >= 4,
+    weight: (s) => 0.6 + (politicsOf(s).mandate.mayor.policies.includes('incentivo') ? 0.4 : 0),
+    choices: [
+      {
+        id: 'preparar',
+        label: 'Preparar a empresa para a nova demanda',
+        hint: 'R$ 2.000 em divulgação e atendimento: +10 de reconhecimento.',
+        cost: () => 2000,
+        apply: (s) => ({
+          state: mod(mod(bump(pay(s, 2000), 'awareness', 10), 'demand', 0.14, 6, 'Novo investimento na região'), 'fixedCost', 0.06, 6, 'Aluguéis em alta'),
+          text: 'Procura 14% maior por 6 meses, e a sua marca chegou antes nos novos moradores. Os aluguéis subiram 6%: crescimento também encarece a cidade.',
+        }),
+      },
+      {
+        id: 'aproveitar',
+        label: 'Aproveitar sem gastar',
+        hint: 'Procura +10% e aluguel +6% por 6 meses.',
+        apply: (s) => ({
+          state: mod(mod(s, 'demand', 0.1, 6, 'Novo investimento na região'), 'fixedCost', 0.06, 6, 'Aluguéis em alta'),
+          text: 'A cidade ganhou movimento: procura 10% maior por 6 meses. Cuidado com a capacidade: cliente que não é atendido não volta.',
+        }),
+      },
+    ],
+  },
+  {
+    id: 'novos_moradores',
+    title: 'Novo bairro inaugurado',
+    icon: Home,
+    tone: 'good',
+    concept: 'publicoAlvo',
+    description: (s) => `Um conjunto habitacional foi entregue em ${cityName(s)}. Centenas de famílias estão chegando e ainda não conhecem o comércio da região.`,
+    eligible: (s) => s.month >= 3,
+    weight: (s) => 0.5 + (politicsOf(s).mandate.mayor.policies.includes('obras') ? 0.6 : 0),
+    choices: [
+      {
+        id: 'boas_vindas',
+        label: 'Campanha de boas-vindas no bairro',
+        hint: 'R$ 800: procura +8% por 4 meses e +6 de reconhecimento.',
+        cost: () => 800,
+        apply: (s) => ({
+          state: mod(bump(pay(s, 800), 'awareness', 6), 'demand', 0.08, 4, 'Novos moradores'),
+          text: 'Folhetos, cupom de primeira compra e presença no bairro novo: quem chega primeiro vira o hábito do cliente.',
+        }),
+      },
+      {
+        id: 'nada',
+        label: 'Esperar eles aparecerem',
+        hint: 'Procura +4% por 4 meses.',
+        apply: (s) => ({ state: mod(s, 'demand', 0.04, 4, 'Novos moradores'), text: 'Alguns novos moradores acharam a sua empresa sozinhos. A concorrência também está de olho neles.' }),
+      },
+    ],
+  },
+  {
+    id: 'obra_rua',
+    title: 'Obra fecha a rua da loja',
+    icon: Construction,
+    tone: 'bad',
+    concept: 'fluxoCaixa',
+    description: () => 'A prefeitura começou uma obra de asfalto e drenagem na sua rua. Calçada interditada, poeira e clientes desviando o caminho.',
+    eligible: (s) => s.month >= 2,
+    weight: (s) => 0.4 + (politicsOf(s).mandate.mayor.policies.some((p) => p === 'infraestrutura' || p === 'obras') ? 0.8 : 0),
+    choices: [
+      {
+        id: 'delivery',
+        label: 'Reforçar entregas e avisar os clientes',
+        hint: 'R$ 600: procura cai só 4% por 2 meses.',
+        cost: () => 600,
+        apply: (s) => ({
+          state: mod(pay(s, 600), 'demand', -0.04, 2, 'Obra na rua'),
+          text: 'Você avisou nas redes, ofereceu entrega e manteve a maior parte dos clientes. Quando a obra acabar, a rua fica melhor para todos.',
+        }),
+      },
+      {
+        id: 'prefeitura',
+        label: 'Pedir o cronograma na prefeitura',
+        hint: 'Sem custo: procura −8% por 2 meses.',
+        apply: (s) => ({
+          state: mod(s, 'demand', -0.08, 2, 'Obra na rua'),
+          text: 'Com o cronograma em mãos você se programou, mas o movimento caiu 8% por 2 meses. Obra pública é transtorno agora e benefício depois.',
+        }),
+      },
+    ],
+  },
+  {
+    id: 'taxa_municipal',
+    title: 'Câmara aprova reajuste da taxa de licença',
+    icon: Gavel,
+    tone: 'bad',
+    concept: 'fluxoCaixa',
+    description: (s) => `A Câmara de ${cityName(s)} reajustou a taxa municipal de licença de funcionamento (alvará). A cobrança vem neste mês.`,
+    eligible: (s) => s.month >= 4,
+    weight: (s) => 0.5 + (politicsOf(s).mandate.mayor.policies.includes('austeridade') ? 0.3 : 0) + (politicsOf(s).mandate.mayor.policies.includes('aumenta_iptu') ? 0.3 : 0),
+    choices: [
+      {
+        id: 'vista',
+        label: 'Pagar à vista com desconto',
+        hint: 'R$ 900 agora.',
+        cost: () => 900,
+        apply: (s) => ({ state: pay(s, 900), text: 'Taxa paga com desconto à vista. Taxas municipais são diferentes de impostos: pagam um serviço público específico, como a fiscalização.' }),
+      },
+      {
+        id: 'parcelar',
+        label: 'Parcelar em 6 vezes',
+        hint: 'Custos fixos +3% por 6 meses (sai mais caro no total).',
+        apply: (s) => ({ state: mod(s, 'fixedCost', 0.03, 6, 'Taxa municipal parcelada'), text: 'Parcelado: o caixa respira agora, mas no fim você paga mais. Parcelar é trocar caixa de hoje por custo maior amanhã.' }),
+      },
+    ],
+  },
+  {
+    id: 'feira_regional',
+    title: 'Feira de negócios da região',
+    icon: Store,
+    tone: 'good',
+    concept: 'marketingDigital',
+    description: (s) => `Vai acontecer uma feira de negócios em ${cityName(s)}, com empresas e compradores de toda a região. Há estandes à venda.`,
+    eligible: (s) => s.month >= 3,
+    weight: (s) => 0.5 + (politicsOf(s).mandate.mayor.policies.includes('cultura') ? 0.5 : 0),
+    choices: [
+      {
+        id: 'estande',
+        label: 'Montar um estande',
+        hint: 'R$ 1.800: procura +12% por 2 meses e +8 de reconhecimento.',
+        cost: () => 1800,
+        apply: (s) => ({
+          state: mod(bump(pay(s, 1800), 'awareness', 8), 'demand', 0.12, 2, 'Feira regional'),
+          text: 'O estande atraiu muita gente e contatos novos. Feiras funcionam melhor quando a empresa tem capacidade para atender o pico de procura.',
+        }),
+      },
+      {
+        id: 'visitar',
+        label: 'Só visitar e fazer contatos',
+        hint: 'Sem custo: +3 de reputação.',
+        apply: (s) => ({ state: bump(s, 'reputation', 3), text: 'Você conheceu fornecedores e outros empresários. Rede de contatos também é ativo da empresa.' }),
       },
     ],
   },

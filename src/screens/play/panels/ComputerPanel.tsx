@@ -14,6 +14,9 @@ import { MarketTab } from '../../game/tabs/MarketTab';
 import { MarketingTab } from '../../game/tabs/MarketingTab';
 import { ProductTab } from '../../game/tabs/ProductTab';
 import { SalesTab } from '../../game/tabs/SalesTab';
+import { TaxTab } from '../../game/tabs/TaxTab';
+import { StockTab } from '../../game/tabs/StockTab';
+import { CityHallTab } from '../../game/tabs/CityHallTab';
 import { TeamTab } from '../../game/tabs/TeamTab';
 
 /** O computador da empresa: o sistema de gestão com todos os relatórios. */
@@ -44,9 +47,12 @@ export function ComputerPanel() {
     marketing: MarketingTab,
     vendas: SalesTab,
     produto: ProductTab,
+    estoque: StockTab,
     equipe: TeamTab,
     expansao: ExpansionTab,
     financas: FinanceTab,
+    impostos: TaxTab,
+    prefeitura: CityHallTab,
     conquistas: AchievementsTab,
   }[TABS.some((t) => t.id === app) ? app : 'painel'];
 

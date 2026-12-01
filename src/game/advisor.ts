@@ -23,6 +23,7 @@ import { canPlace, roomSize } from './layout';
 import { branchOpenCost, openableCities } from './expansion';
 import { GOAL_INFO, describeGoal, goalValue } from './goals';
 import { currentMission } from './missions';
+import { fileHonestly, fiscalDebt, fiscalOf } from './taxes';
 import { capacity, effectiveQuality, expectedQuality, isCampaignRunnable, marketPrice, plannedCosts, simulateMonth } from './simulation';
 import type { ChannelId, GameState, RoleId } from './types';
 
@@ -70,14 +71,16 @@ interface Projection {
 }
 
 function project(state: GameState): Projection {
-  let s = state;
+  // Projeta como se a reposição de estoque fosse automática (sem falta de produto).
+  let s: GameState = state.inventory ? { ...state, inventory: { ...state.inventory, auto: true } } : state;
   let profit = 0;
   let revenue = 0;
   let unmet = 0;
   let satisfaction = 0;
   let serviceRatio = 0;
   for (let m = 0; m < HORIZON; m++) {
-    const r = simulateMonth(s, { noNoise: true });
+    // Supõe que o empresário entrega a declaração em dia.
+    const r = simulateMonth(fileHonestly(s), { noNoise: true });
     s = r.state;
     profit += r.report.profit;
     revenue += r.report.revenue;
@@ -85,7 +88,9 @@ function project(state: GameState): Projection {
     satisfaction = r.report.satisfaction;
     serviceRatio = r.report.serviceRatio;
   }
-  return { cash: s.cash, profit, revenue, customers: s.customersTotal - state.customersTotal, unmet, satisfaction, serviceRatio };
+  // O imposto do último mês ainda vai sair do caixa.
+  const cash = s.cash - (fiscalOf(s).open?.tax ?? 0) - fiscalDebt(s);
+  return { cash, profit, revenue, customers: s.customersTotal - state.customersTotal, unmet, satisfaction, serviceRatio };
 }
 
 /** Primeiro lugar livre do piso onde o móvel cabe. */

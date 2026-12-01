@@ -12,8 +12,10 @@ import { BRANCH_RAMP_MONTHS, LEVELS, MONTH_LIMIT, REGION_FEE, SEGMENTS, STARTING
 import {
   advanceMonth,
   buyFurniture,
+  buyStock,
   closeBranch,
   computeLevel,
+  meetsLevel,
   createGame,
   defeatReason,
   depositSavings,
@@ -40,6 +42,11 @@ import { ACHIEVEMENT_CATEGORIES } from './achievements';
 import { EVENTS, isChoiceAvailable, rollEvent } from './events';
 import { computeScore } from './scoring';
 import { costIndex, effectiveQuality, estimateCampaign, marketPrice, plannedCosts, simulateMonth, unitCost } from './simulation';
+import { TAX_RULES, fileDeclaration, fileHonestly, fiscalDebt, fiscalOf, isFiscalRegular, payTaxDebt, taxComposition, taxRate } from './taxes';
+import { marketSize, monthlySalaries, simulateDay, totalDebt } from './simulation';
+import { laborOf, payrollBreakdown } from './labor';
+import { emptyInventory, inventoryOf, orderTotal, setAutoPurchasing, sourceUnitCost, supplyIndex, supplySources } from './inventory';
+import { CAMPAIGN_MONTHS, ELECTION_EVERY, budgetFor, castVote, getPolicy, policyModifier, politicsOf } from './politics';
 import type { GameState } from './types';
 
 function newGame(): GameState {
@@ -516,3 +523,302 @@ describe('saves antigos e conquistas', () => {
     for (const a of ACHIEVEMENTS) expect(cats.has(a.category)).toBe(true);
   });
 });
+
+describe('impostos e declaração fiscal', () => {
+  /** Partida com vendas: campanha ativa e um mês fechado. */
+  function withSales(seed = 42): GameState {
+    const r = saveCampaign({ ...createGame(draft('alimentacao'), seed), cash: 30_000 }, { channel: 'instagram', objective: 'sales', budget: 1500 });
+    if (!r.ok) throw new Error(r.error);
+    return advanceMonth(r.state).state;
+  }
+
+  it('o imposto fica no caixa durante o mês e a declaração abre no fechamento', () => {
+    const s = withSales();
+    const open = fiscalOf(s).open!;
+    expect(open.month).toBe(1);
+    expect(open.dueMonth).toBe(2);
+    expect(open.revenue).toBeCloseTo(s.history[0].revenue, 0);
+    expect(open.tax).toBeCloseTo(s.history[0].costs.taxes, 0);
+    expect(fiscalOf(s).notices.some((n) => n.startsWith('Período de declaração fiscal aberto'))).toBe(true);
+  });
+
+  it('declarar certo paga a guia e deixa a empresa regular, sem fiscalização', () => {
+    const s = withSales();
+    const open = fiscalOf(s).open!;
+    const r = fileDeclaration(s, open.revenue);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.cash).toBeCloseTo(s.cash - open.tax, 2);
+    expect(fiscalOf(r.state).open).toBeNull();
+    expect(fiscalOf(r.state).audits).toHaveLength(0);
+    expect(isFiscalRegular(r.state)).toBe(true);
+  });
+
+  it('não entregar no prazo vira pendência com multa, conta como dívida e bloqueia empréstimo e fase', () => {
+    let s = withSales();
+    const tax = fiscalOf(s).open!.tax;
+    s = advanceMonth(handleAnyEvent(s)).state;
+    const debt = fiscalDebt(s);
+    expect(debt).toBeCloseTo(tax * (1 + TAX_RULES.lateFine), 0);
+    expect(isFiscalRegular(s)).toBe(false);
+    expect(takeLoan(s, 3000).ok).toBe(false);
+    expect(totalDebt(s)).toBeGreaterThanOrEqual(debt);
+    expect(meetsLevel({ ...s, totalRevenue: 1e9, customersTotal: 1e9 }, 2)).toBe(false);
+    const paid = payTaxDebt({ ...s, cash: s.cash + 50_000 });
+    expect(paid.ok && isFiscalRegular(paid.state)).toBe(true);
+  });
+
+  it('sonegar é arriscado: a fiscalização cobra o que faltou com multa de 75%', () => {
+    let caught = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      let s = withSales(seed);
+      const open = fiscalOf(s).open!;
+      const r = fileDeclaration(s, open.revenue * 0.5);
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+      for (let i = 0; i < 3; i++) s = fileHonestly(advanceMonth(handleAnyEvent(s)).state);
+      const fine = fiscalOf(s).debts.find((d) => d.label.startsWith('Fiscalização'));
+      if (fine) {
+        caught++;
+        expect(fine.amount).toBeGreaterThanOrEqual(open.tax * 0.5 * (1 + TAX_RULES.auditFine) - 1);
+      }
+    }
+    expect(caught).toBeGreaterThan(10);
+  });
+
+  it('a alíquota sobe com a receita dos últimos 12 meses e a guia é repartida entre as esferas', () => {
+    const s = newGame();
+    expect(taxRate(s)).toBe(TAX_RULES.brackets[0].rate);
+    const big = { ...s, history: [{ ...withSales().history[0], revenue: 200_000 }] };
+    expect(taxRate(big)).toBeGreaterThan(taxRate(s));
+    const sum = (seg: GameState['company']['segment']) => taxComposition(seg).reduce((a, p) => a + p.share, 0);
+    expect(sum('comercio')).toBeCloseTo(1, 3);
+    expect(sum('servicos')).toBeCloseTo(1, 3);
+    expect(taxComposition('comercio').some((p) => p.id === 'ICMS' && p.sphere === 'estadual')).toBe(true);
+    expect(taxComposition('servicos').some((p) => p.id === 'ISS' && p.sphere === 'municipal')).toBe(true);
+  });
+
+  it('partidas antigas ganham o sistema fiscal vazio', () => {
+    const { fiscal: _f, ...old } = newGame();
+    expect(fiscalOf(migrateGame(old as GameState)).debts).toEqual([]);
+  });
+});
+
+function handleAnyEvent(s: GameState): GameState {
+  if (!s.pendingEvent) return s;
+  const ev = getEvent(s.pendingEvent.eventId)!;
+  const choice = ev.choices.find((c) => isChoiceAvailable(s, c)) ?? ev.choices[0];
+  const r = resolveEvent(s, choice.id);
+  return r.ok ? r.state : { ...s, pendingEvent: null };
+}
+
+describe('prefeitura e eleições', () => {
+  function runMonths(s: GameState, n: number): GameState {
+    for (let i = 0; i < n; i++) s = fileHonestly(advanceMonth(handleAnyEvent(s)).state);
+    return s;
+  }
+
+  it('toda partida começa com um governo fictício com 3 políticas', () => {
+    const p = politicsOf(newGame());
+    expect(p.mandate.mayor.policies).toHaveLength(3);
+    expect(p.mandate.endMonth).toBe(ELECTION_EVERY);
+    for (const id of p.mandate.mayor.policies) expect(getPolicy(id)).toBeDefined();
+  });
+
+  it('a campanha começa 3 meses antes, tem pesquisas e a eleição troca o governo no mês 13', () => {
+    let s = runMonths({ ...newGame(), cash: 50_000 }, ELECTION_EVERY - CAMPAIGN_MONTHS);
+    const e = politicsOf(s).election!;
+    expect(e.candidates).toHaveLength(3);
+    expect(new Set(e.candidates.map((c) => c.partyShort)).size).toBe(3);
+    expect(e.polls).toHaveLength(1);
+    const voted = castVote(s, e.candidates[0].id);
+    if (!voted.ok) throw new Error(voted.error);
+    expect(castVote(voted.state, e.candidates[1].id).ok).toBe(false);
+    s = runMonths(voted.state, CAMPAIGN_MONTHS);
+    const p = politicsOf(s);
+    expect(p.election).toBeNull();
+    expect(p.results).toHaveLength(1);
+    expect(p.mandate.number).toBe(2);
+    expect(p.mandate.startMonth).toBe(ELECTION_EVERY + 1);
+    expect(p.results[0].shares.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 5);
+  });
+
+  it('a eleição é a mesma para a mesma partida (determinística)', () => {
+    const a = politicsOf(runMonths({ ...newGame(), cash: 50_000 }, ELECTION_EVERY));
+    const b = politicsOf(runMonths({ ...newGame(), cash: 50_000 }, ELECTION_EVERY));
+    expect(a.results).toEqual(b.results);
+  });
+
+  it('as políticas mudam a economia de verdade: obras aumentam a procura', () => {
+    const s = newGame();
+    const p = politicsOf(s);
+    const withPolicies = (policies: string[]): GameState => ({ ...s, month: 10, politics: { ...p, mandate: { ...p.mandate, mayor: { ...p.mandate.mayor, policies }, startMonth: 1, economy: 1 } } });
+    expect(policyModifier(withPolicies(['obras']), 'demand')).toBeCloseTo(0.06, 3);
+    expect(marketSize(withPolicies(['obras']))).toBeGreaterThan(marketSize(withPolicies(['austeridade'])));
+    expect(policyModifier(withPolicies(['reduz_iptu']), 'fixedCost')).toBeCloseTo(-0.04, 3);
+  });
+
+  it('o ISS é municipal: reduzir o ISS barateia serviços, mas não muda o imposto do comércio', () => {
+    const make = (segment: GameState['company']['segment'], policies: string[]): GameState => {
+      const s = createGame(draft(segment), 42);
+      const p = politicsOf(s);
+      return { ...s, politics: { ...p, mandate: { ...p.mandate, mayor: { ...p.mandate.mayor, policies } } } };
+    };
+    expect(taxRate(make('servicos', ['reduz_iss']))).toBeLessThan(taxRate(make('servicos', ['obras'])));
+    expect(taxRate(make('comercio', ['reduz_iss']))).toBe(taxRate(make('comercio', ['obras'])));
+  });
+
+  it('promessa sem orçamento rende menos: obras com corte de impostos executam só uma parte', () => {
+    const s = newGame();
+    const funded = budgetFor(s, ['obras', 'infraestrutura', 'aumenta_iss'], 1);
+    const unfunded = budgetFor(s, ['obras', 'infraestrutura', 'reduz_iss'], 0.95);
+    expect(funded.execution).toBe(1);
+    expect(unfunded.execution).toBeLessThan(1);
+    const p = politicsOf(s);
+    const at = (policies: string[], economy: number): GameState => ({ ...s, month: 10, politics: { ...p, mandate: { ...p.mandate, mayor: { ...p.mandate.mayor, policies }, startMonth: 1, economy } } });
+    expect(policyModifier(at(['obras', 'infraestrutura', 'reduz_iss'], 0.95), 'demand')).toBeLessThan(policyModifier(at(['obras', 'infraestrutura', 'aumenta_iss'], 1), 'demand'));
+  });
+
+  it('atrasar impostos por muito tempo vira dívida ativa e a Justiça bloqueia o caixa', () => {
+    let s = runMonths({ ...newGame(), cash: 30_000 }, 0);
+    const r = saveCampaign(s, { channel: 'instagram', objective: 'sales', budget: 1500 });
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+    for (let i = 0; i < 4; i++) s = advanceMonth(handleAnyEvent(s)).state;
+    expect(fiscalOf(s).debts.every((d) => s.month - 1 - d.month < TAX_RULES.seizureMonths)).toBe(true);
+    expect(s.decisions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('estoque, fornecedores e Canaã dos Carajás', () => {
+  const inCanaa = (segment: GameState['company']['segment'] = 'comercio') => ({ ...createGame(draft(segment, 'normal', { homeCity: 'canaa-dos-carajas' }), 42), cash: 30_000 });
+  const withSales = (s: GameState) => {
+    const r = saveCampaign(s, { channel: 'instagram', objective: 'sales', budget: 1500 });
+    if (!r.ok) throw new Error(r.error);
+    return r.state;
+  };
+
+  it('Canaã dos Carajás, Parauapebas e Marabá estão no mapa do Pará', () => {
+    for (const id of ['canaa-dos-carajas', 'parauapebas', 'maraba']) expect(getCity(id)?.uf).toBe('PA');
+    expect(getCity('canaa-dos-carajas')!.pop).toBeCloseTo(0.077, 3);
+  });
+
+  it('de Canaã, os fornecedores ficam na cidade, em Belém e em São Paulo; longe é mais barato, mas tem frete e demora', () => {
+    const s = inCanaa();
+    const [local, estadual, nacional] = supplySources(s);
+    expect(local.city.id).toBe('canaa-dos-carajas');
+    expect(estadual.city.id).toBe('belem');
+    expect(nacional.city.id).toBe('sao-paulo');
+    expect(sourceUnitCost(10, nacional)).toBeLessThan(sourceUnitCost(10, local));
+    expect(nacional.leadDays).toBeGreaterThan(estadual.leadDays);
+    expect(orderTotal(10, nacional, 5)).toBeGreaterThan(orderTotal(10, local, 5));
+  });
+
+  it('a reposição automática é o padrão e não deixa faltar produto', () => {
+    const s = withSales(inCanaa());
+    expect(inventoryOf(s).auto).toBe(true);
+    const r = simulateMonth(s).state;
+    expect(inventoryOf(r).lostThisMonth).toBe(0);
+  });
+
+  it('nas compras planejadas, sem estoque não há venda', () => {
+    const s = withSales(inCanaa());
+    const manual = setAutoPurchasing(s, false);
+    if (!manual.ok) throw new Error(manual.error);
+    const auto = simulateMonth(s, { noNoise: true }).report;
+    const empty = simulateMonth(manual.state, { noNoise: true });
+    expect(empty.report.unitsSold).toBe(0);
+    expect(auto.unitsSold).toBeGreaterThan(0);
+    expect(empty.report.unmetOrders).toBeGreaterThan(0);
+  });
+
+  it('o pedido é pago na hora, chega no prazo e o estoque usado não sai do caixa de novo', () => {
+    const s = withSales(inCanaa());
+    const manual = setAutoPurchasing(s, false);
+    if (!manual.ok) throw new Error(manual.error);
+    const bought = buyStock(manual.state, 'local', 200);
+    if (!bought.ok) throw new Error(bought.error);
+    expect(bought.state.cash).toBeLessThan(manual.state.cash);
+    expect(inventoryOf(bought.state).orders).toHaveLength(1);
+    // dia seguinte: a entrega chega
+    const next = { ...bought.state, world: { ...bought.state.world, day: bought.state.world.day + 1 } };
+    const day = simulateDay(next, { noNoise: true });
+    const inv = inventoryOf(day.state);
+    expect(inv.orders).toHaveLength(0);
+    expect(inv.units).toBeLessThan(200);
+    expect(day.day.unitsSold).toBeGreaterThan(0);
+    // o caixa só perde despesas do dia (o custo da mercadoria já tinha sido pago)
+    const cashDelta = day.state.cash - next.cash;
+    expect(cashDelta).toBeCloseTo(day.day.revenue - (day.day.totalCosts - day.day.costs.variable) + day.day.costs.taxes, 0);
+  });
+
+  it('o depósito tem limite e o preço de compra oscila com o mercado', () => {
+    const s = inCanaa();
+    expect(buyStock(s, 'local', 1_000_000).ok).toBe(false);
+    const idx = Array.from({ length: 12 }, (_, i) => supplyIndex(s, i + 1));
+    expect(Math.max(...idx) - Math.min(...idx)).toBeGreaterThan(0.04);
+    expect(Math.max(...idx)).toBeLessThan(1.07);
+  });
+
+  it('perecíveis estragam parados no estoque', () => {
+    const s = { ...inCanaa('lanchonete'), inventory: { ...emptyInventory(), auto: false, units: 100, avgCost: 5 } };
+    const r = simulateDay(s, { noNoise: true });
+    expect(inventoryOf(r.state).units).toBeLessThan(100);
+    expect(r.day.costs.variable).toBeGreaterThan(0);
+  });
+});
+
+describe('eventos econômicos da cidade e encargos trabalhistas', () => {
+  it('os eventos novos existem e as escolhas mudam números de verdade', () => {
+    const base: GameState = { ...newGame(), month: 6, cash: 20_000, pendingEvent: null };
+    for (const id of ['combustivel', 'desabastecimento', 'grande_investimento', 'novos_moradores', 'obra_rua', 'taxa_municipal', 'feira_regional']) {
+      const ev = getEvent(id)!;
+      expect(ev).toBeDefined();
+      expect(ev.eligible(base)).toBe(true);
+      for (const c of ev.choices) {
+        const r = resolveEvent({ ...base, pendingEvent: { eventId: id, month: 6 } }, c.id);
+        expect(r.ok).toBe(true);
+        if (!r.ok) continue;
+        const changed = r.state.cash !== base.cash || r.state.modifiers.length > base.modifiers.length || r.state.price !== base.price || r.state.reputation !== base.reputation;
+        expect(changed).toBe(true);
+      }
+    }
+  });
+
+  it('estoque protege contra a falta de produto no mercado', () => {
+    const base: GameState = { ...newGame(), month: 6, pendingEvent: { eventId: 'desabastecimento', month: 6 } };
+    const noStock = resolveEvent(base, 'racionar');
+    const stocked = resolveEvent({ ...base, inventory: { ...emptyInventory(), auto: false, units: 200, avgCost: 5 } }, 'racionar');
+    if (!noStock.ok || !stocked.ok) throw new Error('falhou');
+    expect(modifierTotalOf(stocked.state, 'capacity')).toBeGreaterThan(modifierTotalOf(noStock.state, 'capacity'));
+  });
+
+  it('a política da prefeitura deixa eventos ligados a ela mais prováveis', () => {
+    const s = newGame();
+    const p = politicsOf(s);
+    const withPolicies = (policies: string[]): GameState => ({ ...s, politics: { ...p, mandate: { ...p.mandate, mayor: { ...p.mandate.mayor, policies } } } });
+    expect(getEvent('obra_rua')!.weight(withPolicies(['obras']))).toBeGreaterThan(getEvent('obra_rua')!.weight(withPolicies(['reduz_iss'])));
+  });
+
+  it('o custo do funcionário se divide em salário, FGTS, férias e 13º', () => {
+    const pay = payrollBreakdown(2000);
+    expect(pay.base + pay.fgts + pay.thirteenth + pay.vacation).toBeCloseTo(2000, 6);
+    expect(pay.fgts).toBeCloseTo(pay.base * 0.08, 6);
+    expect(pay.base).toBeLessThan(2000 / 1.25);
+  });
+
+  it('o 13º fica guardado no caixa e sai de uma vez no mês 12', () => {
+    let s: GameState = { ...newGame(), cash: 60_000, employees: { ...emptyTeam(), atendente: 2 } };
+    for (let i = 0; i < 11; i++) s = fileHonestly(advanceMonth(handleAnyEvent(s)).state);
+    const saved = laborOf(s).provision13;
+    expect(saved).toBeGreaterThan(0);
+    expect(saved).toBeCloseTo(payrollBreakdown(monthlySalaries(s)).thirteenth * 11, -1);
+    const after = advanceMonth(handleAnyEvent(s)).state;
+    expect(laborOf(after).provision13).toBe(0);
+    expect(laborOf(after).paid13).toBeGreaterThan(saved);
+    expect(laborOf(after).notices.some((n) => n.includes('13º'))).toBe(true);
+  });
+});
+
+function modifierTotalOf(s: GameState, kind: 'capacity'): number {
+  return s.modifiers.filter((m) => m.kind === kind).reduce((a, m) => a + m.value, 0);
+}
