@@ -16,7 +16,7 @@ import { hashRandom } from '../world/art/draw';
 import { EV, bus } from '../world/bus';
 import { placeOptions } from '../world/cityPlaces';
 import { CLOSE, isBusinessHours } from '../world/clock';
-import { planCustomers } from '../world/customerPlan';
+import { dueSales, planCustomers, salesBatchLabel } from '../world/customerPlan';
 import { remainingDayFraction, tickClock } from '../world/dayCycle';
 import { withGender } from '../world/roleLooks';
 import { sfx } from '../world/sound';
@@ -699,6 +699,12 @@ export class CityWorld3D {
     this.updatePlayer(dt);
     this.updateFocus();
     this.updateCustomers();
+    for (const b of dueSales(uiStore.get().minute)) {
+      // pedidos online, entregas e filiais: entram no caixa sem aparecer andando
+      patchUi({ pendingRevenue: uiStore.get().pendingRevenue + b.amount });
+      this.floatText(this.pos, salesBatchLabel(this.state, b), '#fde047', 2.6);
+      sfx.sale(b.amount);
+    }
     this.updateVisitor();
     this.updatePedestrians(dt);
     this.updateWalkers(dt, gameSpeed);

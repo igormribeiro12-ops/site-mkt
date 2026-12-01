@@ -37,6 +37,8 @@ export interface FurnitureDef {
   description: string;
   /** Liberado ao concluir uma missão. */
   missionUnlock?: string;
+  /** Só pode ser instalado a partir deste nível de espaço (ex.: elevador em prédio de andares). */
+  minInfra?: number;
 }
 
 const desk = (type: string, name: string, segments: SegmentId[] | 'all', price: number, capacity: number, description: string): FurnitureDef => ({
@@ -124,6 +126,19 @@ export const FURNITURE: FurnitureDef[] = [
     effects: { conversion: 0.02 },
     description: 'Tripé, câmera e luz para gravar vídeos para as redes.',
     missionUnlock: 'campanha',
+  },
+  {
+    type: 'elevador',
+    name: 'Elevador',
+    category: 'atendimento',
+    segments: 'all',
+    price: 9500,
+    w: 1,
+    h: 1,
+    customer: { dx: 0, dy: 1, face: 'up' },
+    effects: { satisfaction: 3, conversion: 0.03 },
+    description: 'Acessibilidade entre os andares: idosos, cadeirantes e pais com carrinho chegam a todo o prédio.',
+    minInfra: 2,
   },
   {
     type: 'letreiro',

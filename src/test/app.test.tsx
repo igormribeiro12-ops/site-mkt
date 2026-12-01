@@ -195,6 +195,18 @@ describe('jogo', () => {
     expect(game().followers).toBeGreaterThan(before);
   });
 
+  it('no difícil e no lendário não há consultor no computador da empresa', async () => {
+    const user = setup();
+    const base = readyGame();
+    seed({ ...base, player: { ...base.player, difficulty: 'dificil' } });
+    await continueGame(user);
+    await user.click(screen.getByRole('button', { name: 'Empresa', pressed: false }));
+    const computer = screen.getByRole('dialog', { name: 'Computador da empresa' });
+    expect(screen.queryByTestId('advisor-summary')).not.toBeInTheDocument();
+    expect(within(computer).queryByRole('button', { name: 'Consultor' })).not.toBeInTheDocument();
+    expect(within(computer).getByRole('button', { name: 'Finanças' })).toBeInTheDocument();
+  });
+
   it('o mapa do Brasil abre com a tecla 7 e abre uma filial em outro estado', async () => {
     const user = setup();
     seed(readyGame({ level: 5, scopeLevel: 1, cash: 100_000 }));

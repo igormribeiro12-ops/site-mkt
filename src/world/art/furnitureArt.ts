@@ -339,6 +339,23 @@ const PAINTERS: Record<string, (accent: string) => FurnitureArt> = {
       ctx.fillStyle = 'rgba(255,255,255,0.5)';
       ctx.fillRect(10, -6, 30, 3);
     }),
+  elevador: () =>
+    make('elevador', 50, (ctx, w) => {
+      floorShadow(ctx, w / 2, 44, 20, 4);
+      // caixa do elevador em inox, com portas de correr e o painel de andares
+      box(ctx, 3, -42, w - 6, 10, 84, '#cbd5e1');
+      fillRound(ctx, 8, -26, w - 16, 66, 2, '#94a3b8');
+      line(ctx, w / 2, -26, w / 2, 40, '#64748b', 1.5);
+      fillRound(ctx, 9, -26, w / 2 - 10, 66, 1, 'rgba(255,255,255,0.18)');
+      fillRound(ctx, w / 2 - 8, -38, 16, 8, 2, '#111827');
+      ctx.fillStyle = '#22c55e';
+      ctx.font = 'bold 7px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('1', w / 2, -32);
+      fillRound(ctx, w - 7, 2, 4, 9, 1, '#334155');
+      circle(ctx, w - 5, 4.5, 1.2, '#facc15');
+      circle(ctx, w - 5, 8.5, 1.2, '#facc15');
+    }),
   geladeira: () =>
     make('geladeira', 46, (ctx, w) => {
       floorShadow(ctx, w / 2, 44, 18, 4);

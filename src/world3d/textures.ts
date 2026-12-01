@@ -255,3 +255,129 @@ export function bannerTexture(title: string, subtitle: string): THREE.CanvasText
     return finish(c, false);
   });
 }
+
+// --- Escritório: pisos, quadro branco e livros ---------------------------------------
+
+/** Piso do escritório conforme a decoração escolhida. 1 repetição = 2 tiles. */
+export function floorTexture(style: string): THREE.CanvasTexture {
+  return cached(`floor-${style}`, () => {
+    const [c, ctx] = canvas(256, 256);
+    if (ctx) {
+      const r = rng(style.length * 131 + 5);
+      if (style === 'madeira') {
+        // tábuas corridas
+        const tones = ['#b07a46', '#a26d3c', '#bc8752', '#99643a'];
+        for (let y = 0; y < 8; y++) {
+          const off = (y * 97) % 256;
+          for (let x = -256; x < 256; x += 128) {
+            ctx.fillStyle = tones[Math.floor(r() * tones.length)];
+            ctx.fillRect(x + off, y * 32, 128, 32);
+            ctx.fillStyle = 'rgba(60,35,15,0.35)';
+            ctx.fillRect(x + off, y * 32, 2, 32);
+          }
+          ctx.fillStyle = 'rgba(60,35,15,0.4)';
+          ctx.fillRect(0, y * 32, 256, 2);
+          for (let i = 0; i < 40; i++) {
+            ctx.fillStyle = 'rgba(70,40,20,0.12)';
+            ctx.fillRect(r() * 256, y * 32 + 4 + r() * 24, 20 + r() * 40, 1);
+          }
+        }
+      } else if (style === 'piso') {
+        // porcelanato claro em placas grandes
+        for (let y = 0; y < 2; y++)
+          for (let x = 0; x < 2; x++) {
+            ctx.fillStyle = shade('#e7e2da', 0.95 + r() * 0.08);
+            ctx.fillRect(x * 128, y * 128, 128, 128);
+          }
+        ctx.strokeStyle = 'rgba(120,110,100,0.5)';
+        ctx.lineWidth = 3;
+        for (const p of [0, 128, 256]) {
+          ctx.beginPath();
+          ctx.moveTo(p, 0);
+          ctx.lineTo(p, 256);
+          ctx.moveTo(0, p);
+          ctx.lineTo(256, p);
+          ctx.stroke();
+        }
+      } else if (style === 'concreto') {
+        ctx.fillStyle = '#9ca3a8';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 4000; i++) {
+          ctx.fillStyle = shade('#9ca3a8', 0.85 + r() * 0.3);
+          ctx.fillRect(r() * 256, r() * 256, 2, 2);
+        }
+        ctx.fillStyle = 'rgba(60,64,70,0.35)';
+        ctx.fillRect(0, 0, 256, 2);
+        ctx.fillRect(0, 0, 2, 256);
+      } else {
+        // carpete
+        ctx.fillStyle = '#4b5a78';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 9000; i++) {
+          ctx.fillStyle = shade('#4b5a78', 0.8 + r() * 0.4);
+          ctx.fillRect(r() * 256, r() * 256, 1.5, 1.5);
+        }
+      }
+    }
+    return finish(c);
+  });
+}
+
+/** Quadro branco com rabiscos de planejamento. */
+export function whiteboardTexture(): THREE.CanvasTexture {
+  return cached('whiteboard', () => {
+    const [c, ctx] = canvas(256, 128);
+    if (ctx) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 256, 128);
+      const pens = ['#2563eb', '#dc2626', '#16a34a', '#111827'];
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 6; i++) {
+        ctx.strokeStyle = pens[i % pens.length];
+        ctx.beginPath();
+        ctx.moveTo(20, 20 + i * 16);
+        ctx.lineTo(60 + ((i * 53) % 120), 20 + i * 16);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#16a34a';
+      ctx.beginPath();
+      ctx.moveTo(170, 110);
+      ctx.lineTo(195, 80);
+      ctx.lineTo(215, 92);
+      ctx.lineTo(240, 40);
+      ctx.stroke();
+    }
+    return finish(c, false);
+  });
+}
+
+/** Tela acesa (monitor, fliperama, projetor). */
+export function screenTexture(kind: 'desk' | 'arcade' | 'slide', accent: string): THREE.CanvasTexture {
+  return cached(`screen-${kind}-${accent}`, () => {
+    const [c, ctx] = canvas(128, 96);
+    if (ctx) {
+      if (kind === 'arcade') {
+        ctx.fillStyle = '#0b1026';
+        ctx.fillRect(0, 0, 128, 96);
+        const cols = ['#f43f5e', '#facc15', '#22d3ee', '#a3e635'];
+        for (let i = 0; i < 12; i++) {
+          ctx.fillStyle = cols[i % 4];
+          ctx.fillRect(10 + (i % 6) * 19, 14 + Math.floor(i / 6) * 14, 12, 8);
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(58, 78, 14, 6);
+      } else {
+        ctx.fillStyle = kind === 'slide' ? '#ffffff' : '#0f172a';
+        ctx.fillRect(0, 0, 128, 96);
+        ctx.fillStyle = accent;
+        ctx.fillRect(0, 0, 128, 14);
+        const bars = [40, 58, 30, 70, 50];
+        bars.forEach((h, i) => {
+          ctx.fillStyle = i % 2 ? '#22c55e' : accent;
+          ctx.fillRect(14 + i * 20, 86 - h, 12, h);
+        });
+      }
+    }
+    return finish(c, false);
+  });
+}

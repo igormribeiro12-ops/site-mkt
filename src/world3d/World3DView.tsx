@@ -1,5 +1,5 @@
-// Monta a cidade 3D (carregada só quando o jogador sai para a rua) e mostra o
-// aviso de interação, o menu do prédio e a ajuda dos controles.
+// Monta o mundo 3D (o escritório ou a cidade, carregados só quando precisa) e
+// mostra o aviso de interação, o menu do objeto e a ajuda dos controles.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Keyboard, Loader2, MousePointerClick, X } from 'lucide-react';
@@ -7,7 +7,7 @@ import { cityLabel } from '../game/geo';
 import { useActiveGame } from '../state/GameContext';
 import { patch3d, world3dStore } from './store';
 
-export function City3DView({ onFail }: { onFail: () => void }) {
+export function World3DView({ place, onFail }: { place: 'office' | 'city'; onFail: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const ui = useSyncExternalStore(world3dStore.subscribe, world3dStore.get);
   const { game } = useActiveGame();
@@ -17,22 +17,23 @@ export function City3DView({ onFail }: { onFail: () => void }) {
     let world: { dispose: () => void } | null = null;
     let cancelled = false;
     patch3d({ loading: true, failed: false, menu: null, prompt: null });
-    import('./CityWorld3D')
-      .then(({ CityWorld3D }) => {
+    const load = place === 'city' ? import('./CityWorld3D').then((m) => m.CityWorld3D) : import('./OfficeWorld3D').then((m) => m.OfficeWorld3D);
+    load
+      .then((World) => {
         if (cancelled || !host.current) return;
-        const w = new CityWorld3D(host.current);
+        const w = new World(host.current);
         try {
           w.start();
           world = w;
         } catch (err) {
-          console.error('Cidade 3D não iniciou; usando a cidade 2D.', err);
+          console.error('Mundo 3D não iniciou; usando o modo 2D.', err);
           w.dispose();
           patch3d({ failed: true, loading: false });
           onFail();
         }
       })
       .catch((err) => {
-        console.error('Cidade 3D não carregou; usando a cidade 2D.', err);
+        console.error('Mundo 3D não carregou; usando o modo 2D.', err);
         patch3d({ failed: true, loading: false });
         onFail();
       });
@@ -46,11 +47,11 @@ export function City3DView({ onFail }: { onFail: () => void }) {
   }, []);
 
   return (
-    <div className="absolute inset-0" data-testid="city-3d">
+    <div className="absolute inset-0" data-testid={place === 'city' ? 'city-3d' : 'office-3d'}>
       <div ref={host} className="absolute inset-0" />
       {ui.loading && (
         <div className="absolute inset-0 flex items-center justify-center bg-ink-950/70 text-slate-200">
-          <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> Carregando a cidade…
+          <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> {place === 'city' ? 'Carregando a cidade…' : 'Carregando o escritório…'}
         </div>
       )}
       {ui.prompt && !ui.menu && (
@@ -93,7 +94,7 @@ export function City3DView({ onFail }: { onFail: () => void }) {
         {help ? (
           <div className="pointer-events-auto rounded-2xl border border-white/10 bg-ink-950/80 p-3 text-xs text-slate-300 shadow-xl backdrop-blur">
             <p className="mb-1 flex items-center gap-1.5 font-bold text-white">
-              <Keyboard className="size-4" aria-hidden /> Controles da cidade 3D
+              <Keyboard className="size-4" aria-hidden /> {place === 'city' ? 'Controles da cidade 3D' : 'Controles do escritório 3D'}
             </p>
             <p>WASD ou setas: andar · Shift: correr · E: entrar ou falar</p>
             <p className="flex items-center gap-1">
@@ -108,9 +109,11 @@ export function City3DView({ onFail }: { onFail: () => void }) {
             Controles
           </button>
         )}
-        <p className="mt-1 rounded-full bg-ink-950/60 px-2.5 py-1 text-[10px] text-slate-400">
-          Cidade inspirada em {cityLabel(game.homeCity)} · representação aproximada, lugares fictícios
-        </p>
+        {place === 'city' && (
+          <p className="mt-1 rounded-full bg-ink-950/60 px-2.5 py-1 text-[10px] text-slate-400">
+            Cidade inspirada em {cityLabel(game.homeCity)} · representação aproximada, lugares fictícios
+          </p>
+        )}
       </div>
     </div>
   );

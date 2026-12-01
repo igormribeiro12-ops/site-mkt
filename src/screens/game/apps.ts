@@ -20,6 +20,11 @@ export const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: 'conquistas', label: 'Conquistas', icon: Trophy },
 ];
 
+/** Aplicativos disponíveis na partida (o consultor some no difícil e no lendário). */
+export function tabsFor(advisor: boolean) {
+  return advisor ? TABS : TABS.filter((t) => t.id !== 'consultor');
+}
+
 export interface TabProps {
   goTo: (tab: TabId) => void;
 }
