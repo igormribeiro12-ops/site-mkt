@@ -34,6 +34,7 @@ A pasta `dist/` é um site estático: pode ser publicada no GitHub Pages, Netlif
 | Janelas | **1** Construir · **2** Contratar · **3** Comprar · **4** Marketing · **5** Empresa · **6** Missões · **7** Brasil |
 | Tempo | **P** pausa · botões 1x / 2x / 4x no topo |
 | Menu | **Esc** |
+| Cidade 3D | **Shift** corre · arraste para girar a câmera · roda do mouse aproxima |
 
 ### O começo
 
@@ -70,6 +71,7 @@ A pasta `dist/` é um site estático: pode ser publicada no GitHub Pages, Netlif
 - **Dívida ativa:** pendência fiscal que fica 2 meses sem pagar é bloqueada pela Justiça direto no caixa da empresa.
 - **Mais difícil:** a inflação sobe custos e preços do mercado todo mês, os impostos começam em 8%, os clientes ficam mais exigentes e os concorrentes reagem quando a empresa cresce.
 - **Cidade:** saia pela porta para o bairro: banco (empréstimos), gráfica (panfletos), agência criativa, loja de móveis, imobiliária e, mais tarde, centro de eventos, centro empresarial, filiais, outdoor e a torre da empresa. A sede cresce em andares com a empresa.
+- **Cidade em 3D:** a rua é em 3D, com câmera em terceira pessoa: avenida com lojas de fachada, calçadas, faixas de pedestres, carros, pedestres, bairros, galpões, serra ao fundo, ciclo de dia e noite (janelas e postes acendem) e chuva. É uma representação **aproximada e fictícia** de uma cidade média do sudeste do Pará. Sem aceleração de vídeo a cidade volta para o 2D; `?cidade=2d` ou `?cidade=3d` no endereço força um dos dois.
 
 ### Eventos
 
@@ -113,6 +115,7 @@ O material de apoio sobre Marketing Digital continua em [`public/aula.html`](pub
 src/
   game/         regras: dados, simulação diária, móveis, missões, eventos, conquistas, pontuação e ações
   world/        motor 2D (Phaser): cenas do escritório e da cidade, personagens, relógio, arte gerada em canvas
+  world3d/      cidade 3D (Three.js): planta da cidade, modelos e texturas gerados no código, câmera e pedestres
   state/        estado compartilhado entre o jogo 2D e a interface, salvamento automático e avisos
   screens/      tela inicial, criação de personagem e empresa, HUD, barra de ferramentas, janelas e relatório final
   components/   componentes visuais (logotipo, gráficos, painéis, modais)
@@ -121,4 +124,4 @@ src/
 
 Em desenvolvimento (`npm run dev`), `art-preview.html` mostra toda a arte do jogo e o console expõe `__tycoon.quickStart('alimentacao')` para começar uma partida de teste.
 
-Tecnologias: Phaser 3, React, TypeScript, Tailwind CSS, Lucide Icons, Recharts e Vite. Se o navegador não tiver aceleração de vídeo, o jogo desenha com Canvas 2D automaticamente.
+Tecnologias: Phaser 3, Three.js, React, TypeScript, Tailwind CSS, Lucide Icons, Recharts e Vite. Se o navegador não tiver aceleração de vídeo, o jogo desenha com Canvas 2D automaticamente.
