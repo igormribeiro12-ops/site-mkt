@@ -24,6 +24,18 @@ export function mat(color: string, roughness = 0.85, metalness = 0): THREE.MeshS
   return m;
 }
 
+/** Material guardado em cache e nunca descartado (reaproveitado entre cenas). */
+export function sharedMat<M extends THREE.Material>(key: string, make: () => M): M {
+  let m = extraCache.get(key) as M | undefined;
+  if (!m) {
+    m = make();
+    extraCache.set(key, m);
+    shared.add(m);
+  }
+  return m;
+}
+const extraCache = new Map<string, THREE.Material>();
+
 function texMat(key: string, map: THREE.Texture, roughness = 0.9, color = '#ffffff'): THREE.MeshStandardMaterial {
   let m = matCache.get(key);
   if (!m) {
@@ -123,10 +135,15 @@ export class StaticBatch {
 
 // --- Personagens ------------------------------------------------------------------
 
+/** Poses de quem está parado (sentado, trabalhando, comemorando...). */
+export type CharPose = 'stand' | 'sit' | 'sitrelax' | 'work' | 'cheer' | 'sad' | 'talk' | 'lift';
+
 export interface Character {
   root: THREE.Group;
   /** Avança a animação: speed = 0 parado, 1 andando, 2 correndo. */
   animate: (dt: number, speed: number) => void;
+  setPose: (pose: CharPose) => void;
+  readonly pose: CharPose;
 }
 
 const capsule = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 4, 10);
@@ -221,13 +238,101 @@ export function makeCharacter(look: Look, scale = 1): Character {
     return { upper, elbow };
   });
   if (look.accessory === 'briefcase') arms[1].elbow.add(mesh(box(0.08, 0.26, 0.36), mat('#5b3a1e', 0.6), 0, -0.42, 0));
+  if (look.accessory === 'box') {
+    const crate = mesh(box(0.42, 0.3, 0.32), mat('#c08a4a', 0.85), 0, hipY + 0.28, 0.28);
+    body.add(crate);
+  }
+  if (look.accessory === 'camera') arms[1].elbow.add(mesh(box(0.14, 0.1, 0.16), mat('#111827', 0.5, 0.3), 0, -0.36, 0.06));
+  if (look.apron) {
+    const apron = mesh(box(0.3, 0.5, 0.02), mat(look.apron, 0.85), 0, hipY + 0.08, 0.13, false);
+    body.add(apron);
+  }
   root.scale.setScalar(scale);
 
   let phase = 0;
   let idle = Math.random() * 10;
+  let pose: CharPose = 'stand';
+  const ease = (o: { rotation: THREE.Euler }, x: number, k: number) => (o.rotation.x += (x - o.rotation.x) * k);
+  /** Parado numa pose: braços, pernas e tronco vão suavemente para a posição. */
+  const holdPose = (dt: number) => {
+    const k = Math.min(1, dt * 9);
+    let thigh = 0;
+    let knee = 0.05;
+    let upper: [number, number] = [0, 0];
+    let elbow: [number, number] = [-0.12, -0.12];
+    let bodyY = Math.sin(idle * 2) * 0.004;
+    let lean = 0;
+    let nod = 0;
+    switch (pose) {
+      case 'sit':
+      case 'sitrelax':
+        thigh = -1.5;
+        knee = 1.5;
+        bodyY = -0.4;
+        if (pose === 'sit') {
+          // digitando
+          upper = [-0.55 + Math.sin(idle * 9) * 0.04, -0.55 - Math.sin(idle * 9) * 0.04];
+          elbow = [-0.85, -0.85];
+        } else {
+          upper = [-0.2, -0.2];
+          elbow = [-0.4, -0.4];
+        }
+        break;
+      case 'work':
+        upper = [-0.65 + Math.sin(idle * 6) * 0.08, -0.65 - Math.sin(idle * 6) * 0.08];
+        elbow = [-0.8, -0.8];
+        lean = 0.06;
+        break;
+      case 'cheer':
+        upper = [-2.9, -2.9];
+        elbow = [-0.15, -0.15];
+        bodyY = Math.abs(Math.sin(idle * 7)) * 0.09;
+        break;
+      case 'lift':
+        thigh = -1.5;
+        knee = 1.5;
+        bodyY = -0.4;
+        upper = [-2.6 + Math.sin(idle * 3) * 0.35, -2.6 + Math.sin(idle * 3) * 0.35];
+        elbow = [-0.4, -0.4];
+        break;
+      case 'sad':
+        lean = 0.16;
+        nod = 0.4;
+        upper = [0.08, 0.08];
+        break;
+      case 'talk':
+        upper = [-0.15, -0.9 + Math.sin(idle * 5) * 0.3];
+        elbow = [-0.2, -0.7];
+        nod = Math.sin(idle * 4) * 0.06;
+        break;
+    }
+    for (const l of legs) {
+      ease(l.thigh, thigh, k);
+      ease(l.knee, knee, k);
+    }
+    arms.forEach((a, i) => {
+      ease(a.upper, upper[i], k);
+      ease(a.elbow, elbow[i], k);
+    });
+    body.rotation.x += (lean - body.rotation.x) * k;
+    head.rotation.x += (nod - head.rotation.x) * k;
+    body.position.y += (bodyY - body.position.y) * Math.min(1, dt * 12);
+  };
   return {
     root,
+    get pose() {
+      return pose;
+    },
+    setPose: (p) => {
+      pose = p;
+    },
     animate: (dt, speed) => {
+      if (speed <= 0 && pose !== 'stand') {
+        idle += dt;
+        holdPose(dt);
+        return;
+      }
+      if (head.rotation.x) head.rotation.x *= Math.max(0, 1 - dt * 8);
       const run = speed > 1.5;
       if (speed > 0) phase += dt * (run ? 10.5 : 7.2);
       idle += dt;

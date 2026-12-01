@@ -892,6 +892,8 @@ export interface Difficulty {
   maxLoan: number;
   /** Aumento dos custos (produção, aluguel e ferramentas) a cada mês. */
   inflation: number;
+  /** O consultor da empresa (análise automática com recomendações) está disponível. */
+  advisor: boolean;
 }
 
 export const DIFFICULTIES: Difficulty[] = [
@@ -908,6 +910,7 @@ export const DIFFICULTIES: Difficulty[] = [
     badEventWeight: 0.8,
     maxLoan: 20000,
     inflation: 0.002,
+    advisor: true,
   },
   {
     id: 'normal',
@@ -922,11 +925,12 @@ export const DIFFICULTIES: Difficulty[] = [
     badEventWeight: 1.2,
     maxLoan: 15000,
     inflation: 0.004,
+    advisor: true,
   },
   {
     id: 'dificil',
     label: 'Difícil',
-    description: 'Clientes exigentes, pouco crédito, inflação alta e muitas crises.',
+    description: 'Clientes exigentes, pouco crédito, inflação alta e muitas crises. Sem o consultor da empresa.',
     demandMult: 0.86,
     overdraftLimit: 2000,
     debtLimit: 12000,
@@ -936,11 +940,12 @@ export const DIFFICULTIES: Difficulty[] = [
     badEventWeight: 1.5,
     maxLoan: 10000,
     inflation: 0.006,
+    advisor: false,
   },
   {
     id: 'lendario',
     label: 'Lendário',
-    description: 'Mercado fraco, crédito escasso e crise atrás de crise. Só para quem já venceu no difícil.',
+    description: 'Mercado fraco, crédito escasso e crise atrás de crise. Sem o consultor da empresa. Só para quem já venceu no difícil.',
     demandMult: 0.76,
     overdraftLimit: 1000,
     debtLimit: 8000,
@@ -950,6 +955,7 @@ export const DIFFICULTIES: Difficulty[] = [
     badEventWeight: 1.9,
     maxLoan: 8000,
     inflation: 0.008,
+    advisor: false,
   },
 ];
 

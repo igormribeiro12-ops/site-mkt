@@ -1,9 +1,10 @@
 // Checagem leve (sem carregar o Three.js) de suporte a 3D.
 
-/** Testa se o navegador tem WebGL com aceleração de vídeo (senão, a cidade fica em 2D). */
+/** Testa se o navegador tem WebGL com aceleração de vídeo (senão, o jogo fica em 2D). */
 export function supportsWebGL3D(): boolean {
   try {
-    const forced = new URLSearchParams(window.location.search).get('cidade');
+    const params = new URLSearchParams(window.location.search);
+    const forced = params.get('modo') ?? params.get('cidade');
     if (forced === '2d') return false;
     if (forced === '3d') return true;
     const probe = document.createElement('canvas');

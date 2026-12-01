@@ -16,7 +16,7 @@ import { applyGameAction, doQuickAction, openEventDialog, speakerFor } from '../
 import { EV, bus } from '../bus';
 import { sfx } from '../sound';
 import { CLOSE, isBusinessHours, lightingAt } from '../clock';
-import { planCustomers } from '../customerPlan';
+import { dueSales, planCustomers, salesBatchLabel } from '../customerPlan';
 import { remainingDayFraction, tickClock } from '../dayCycle';
 import { Actor, type Dir, type Point } from '../entities/Actor';
 import { ROLE_LOOK, roleTitle, withGender } from '../roleLooks';
@@ -240,6 +240,12 @@ export class OfficeScene extends Phaser.Scene {
 
     this.updatePlayer(dt, running);
     this.updateCustomers(dt, speed);
+    for (const b of dueSales(uiStore.get().minute)) {
+      // pedidos online, entregas e filiais: entram no caixa sem aparecer andando
+      patchUi({ pendingRevenue: uiStore.get().pendingRevenue + b.amount });
+      this.floatText(this.door.x + T / 2, this.door.y - 50, salesBatchLabel(this.state, b), '#fde047');
+      sfx.sale(b.amount);
+    }
     this.updateEmployees(dt, speed);
     this.updateVisitor(dt, speed);
     this.updateWork(dt, speed);
@@ -512,6 +518,16 @@ export class OfficeScene extends Phaser.Scene {
         options.push({ label: 'Atender no balcão', run: () => this.startWork('counter', item.id) });
       } else if (item.type === 'camera') {
         options.push({ label: 'Gravar vídeo para as redes', run: () => doQuickAction('video') });
+      } else if (item.type === 'elevador') {
+        label = 'Elevador';
+        spot = def.customer;
+        options.push({
+          label: 'Pegar o elevador',
+          run: () => {
+            const floors = [1, 1, 2, 3, 4][Math.min(4, this.state.infraLevel)];
+            this.player.say(`Prédio de ${floors} andares: a loja no térreo, a equipe e o estoque lá em cima.`, 3200);
+          },
+        });
       } else if (def.staff && def.category === 'producao') {
         options.push({ label: 'Trabalhar aqui', run: () => this.startWork('production', item.id) });
       } else {

@@ -4,7 +4,8 @@ import { cn } from '../../../lib/cn';
 import { useActiveGame, useUi } from '../../../state/GameContext';
 import { patchUi } from '../../../state/store';
 import { formatClock } from '../../../world/clock';
-import { TABS, type TabId } from '../../game/apps';
+import { type TabId, tabsFor } from '../../game/apps';
+import { getDifficulty } from '../../../game/data';
 import { AchievementsTab } from '../../game/tabs/AchievementsTab';
 import { AdvisorTab } from '../../game/tabs/AdvisorTab';
 import { DashboardTab } from '../../game/tabs/DashboardTab';
@@ -22,6 +23,8 @@ import { TeamTab } from '../../game/tabs/TeamTab';
 /** O computador da empresa: o sistema de gestão com todos os relatórios. */
 export function ComputerPanel() {
   const { game } = useActiveGame();
+  // No difícil e no lendário não há consultor: o jogador decide sozinho.
+  const tabs = tabsFor(getDifficulty(game.player.difficulty).advisor);
   const app = useUi((u) => u.computerApp) as TabId;
   const minute = useUi((u) => Math.floor(u.minute));
   const body = useRef<HTMLDivElement>(null);
@@ -54,7 +57,7 @@ export function ComputerPanel() {
     impostos: TaxTab,
     prefeitura: CityHallTab,
     conquistas: AchievementsTab,
-  }[TABS.some((t) => t.id === app) ? app : 'painel'];
+  }[tabs.some((t) => t.id === app) ? app : 'painel'];
 
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center bg-ink-950/60 p-0 backdrop-blur-sm animate-fade-in sm:p-6" role="dialog" aria-modal="true" aria-label="Computador da empresa">
@@ -77,7 +80,7 @@ export function ComputerPanel() {
         </div>
         <div className="flex min-h-0 flex-1 bg-ink-900 max-md:flex-col">
           <nav aria-label="Aplicativos" className="flex shrink-0 gap-1 overflow-x-auto border-white/[0.06] bg-ink-950/60 p-2 md:w-52 md:flex-col md:border-r max-md:border-b">
-            {TABS.map((t) => {
+            {tabs.map((t) => {
               const Icon = t.icon;
               return (
                 <button

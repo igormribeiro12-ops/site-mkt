@@ -98,7 +98,8 @@ export function BuildPanel({ initialTab = 'moveis' }: { initialTab?: Tab }) {
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             {items.map((def) => {
-              const unlocked = isUnlocked(game, def.missionUnlock);
+              const needsSpace = def.minInfra !== undefined && game.infraLevel < def.minInfra;
+              const unlocked = isUnlocked(game, def.missionUnlock) && !needsSpace;
               const affordable = game.cash >= def.price;
               const owned = game.world.furniture.filter((f) => f.type === def.type).length;
               const mission = def.missionUnlock ? MISSIONS.find((m) => m.id === def.missionUnlock) : null;
@@ -132,7 +133,7 @@ export function BuildPanel({ initialTab = 'moveis' }: { initialTab?: Tab }) {
                       </span>
                     ))}
                   </span>
-                  <span className="mt-1 line-clamp-2 text-[11px] text-slate-400">{unlocked ? def.description : `Libera com a missão “${mission?.title ?? ''}”`}</span>
+                  <span className="mt-1 line-clamp-2 text-[11px] text-slate-400">{unlocked ? def.description : needsSpace ? `Libera ao ampliar para ${INFRA[def.minInfra!].label} (prédio com andares)` : `Libera com a missão “${mission?.title ?? ''}”`}</span>
                 </button>
               );
             })}

@@ -221,7 +221,7 @@ function buildScenarios(s: GameState): Scenario[] {
   }
 
   // Móveis (os que mais aumentam capacidade, satisfação ou conversão).
-  const affordable = catalogFor(s.company.segment).filter((d) => d.price <= free * 0.7 && !d.missionUnlock && (d.effects.capacity || d.effects.satisfaction || d.effects.conversion || d.effects.quality));
+  const affordable = catalogFor(s.company.segment).filter((d) => d.price <= free * 0.7 && !d.missionUnlock && (d.minInfra ?? 0) <= s.infraLevel && (d.effects.capacity || d.effects.satisfaction || d.effects.conversion || d.effects.quality));
   const best = affordable.sort((a, b) => {
     const v = (d: typeof a) => ((d.effects.capacity ?? 0) * 3 + (d.effects.satisfaction ?? 0) * 60 + (d.effects.conversion ?? 0) * 3000 + (d.effects.quality ?? 0) * 50) / d.price;
     return v(b) - v(a);

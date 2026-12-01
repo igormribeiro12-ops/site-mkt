@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { FinanceChart, MarketingChart } from '../../../components/charts/Charts';
 import { Badge, Meter, Panel, PanelHeader, Stat } from '../../../components/ui/Panel';
-import { LEVELS, MONTH_LIMIT } from '../../../game/data';
+import { LEVELS, MONTH_LIMIT, getDifficulty } from '../../../game/data';
 import { victoryProgress } from '../../../game/engine';
 import { presentCities, presentStates, unitCount } from '../../../game/expansion';
 import { GOAL_INFO, describeGoal, goalValue } from '../../../game/goals';
@@ -104,7 +104,7 @@ export function DashboardTab({ goTo }: TabProps) {
         {game.freePlay && <Badge tone="good">Modo livre: você já venceu!</Badge>}
       </div>
 
-      <AdvisorSummary goTo={goTo} />
+      {getDifficulty(game.player.difficulty).advisor && <AdvisorSummary goTo={goTo} />}
 
       <Panel data-tour="mission" className="bg-gradient-to-br from-violet-600/15 via-ink-850/80 to-emerald-600/10">
         <PanelHeader

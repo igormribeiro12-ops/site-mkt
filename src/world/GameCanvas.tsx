@@ -1,10 +1,11 @@
-// Monta o jogo Phaser dentro de um elemento React (ocupa toda a área do mundo).
+// Monta o mundo do jogo dentro de um elemento React (ocupa toda a área do mundo):
+// 3D (Three.js) quando há aceleração de vídeo, senão o jogo 2D (Phaser).
 
 import { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import { useUi } from '../state/GameContext';
 import { uiStore } from '../state/store';
-import { City3DView } from '../world3d/City3DView';
+import { World3DView } from '../world3d/World3DView';
 import { supportsWebGL3D } from '../world3d/support';
 import { CityScene } from './scenes/CityScene';
 import { OfficeScene } from './scenes/OfficeScene';
@@ -31,36 +32,28 @@ function pickRenderer(): number {
   }
 }
 
-/** Com a cidade em 3D, o Phaser só roda o escritório: a cena "city" vira um marcador vazio. */
-class CityStub extends Phaser.Scene {
-  constructor() {
-    super('city');
-  }
-}
-
 /**
- * Mundo do jogo: o escritório é 2D (Phaser) e a cidade é 3D (Three.js).
- * Sem aceleração de vídeo, a cidade também fica em 2D.
+ * Mundo do jogo: o escritório e a cidade em 3D (Three.js).
+ * Sem aceleração de vídeo (ou se o 3D falhar), tudo volta para o 2D (Phaser).
  */
 export function GameCanvas({ className }: { className?: string }) {
   const scene = useUi((u) => u.scene);
   const [use3D, setUse3D] = useState(() => supportsWebGL3D());
-  const show3D = use3D && scene === 'city';
   return (
     <div className={className} data-testid="game-canvas">
-      {show3D ? <City3DView onFail={() => setUse3D(false)} /> : <PhaserHost city3D={use3D} />}
+      {use3D ? <World3DView key={scene} place={scene} onFail={() => setUse3D(false)} /> : <PhaserHost />}
     </div>
   );
 }
 
-function PhaserHost({ city3D }: { city3D: boolean }) {
+function PhaserHost() {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const parent = host.current;
     if (!parent) return;
-    const first = !city3D && uiStore.get().scene === 'city' ? CityScene : OfficeScene;
-    const other = city3D ? CityStub : first === OfficeScene ? CityScene : OfficeScene;
+    const first = uiStore.get().scene === 'city' ? CityScene : OfficeScene;
+    const other = first === OfficeScene ? CityScene : OfficeScene;
     let game: Phaser.Game | null = null;
     // Espera as fontes carregarem para os textos do cenário saírem certos.
     const start = () => {
@@ -87,7 +80,7 @@ function PhaserHost({ city3D }: { city3D: boolean }) {
       cancelled = true;
       game?.destroy(true);
     };
-  }, [city3D]);
+  }, []);
 
   return <div ref={host} className="absolute inset-0" />;
 }

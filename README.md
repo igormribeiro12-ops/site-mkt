@@ -34,11 +34,11 @@ A pasta `dist/` é um site estático: pode ser publicada no GitHub Pages, Netlif
 | Janelas | **1** Construir · **2** Contratar · **3** Comprar · **4** Marketing · **5** Empresa · **6** Missões · **7** Brasil |
 | Tempo | **P** pausa · botões 1x / 2x / 4x no topo |
 | Menu | **Esc** |
-| Cidade 3D | **Shift** corre · arraste para girar a câmera · roda do mouse aproxima |
+| Mundo 3D | **Shift** corre · arraste para girar a câmera · roda do mouse aproxima |
 
 ### O começo
 
-1. **Personagem e dificuldade:** fácil, normal, difícil ou lendário (mais crises, menos crédito e inflação mais alta a cada nível). Nome, sexo (masculino ou feminino, com opção de barba ou saia), tom de pele, cabelo, cor do cabelo, estilo, roupa e **personalidade empreendedora** (criativo, negociador, organizado ou visionário — cada uma dá um bônus). Os moradores, clientes e funcionários também são homens e mulheres.
+1. **Personagem e dificuldade:** fácil, normal, difícil ou lendário (mais crises, menos crédito e inflação mais alta a cada nível; no difícil e no lendário não há o consultor da empresa). Nome, sexo (masculino ou feminino, com opção de barba ou saia), tom de pele, cabelo, cor do cabelo, estilo, roupa e **personalidade empreendedora** (criativo, negociador, organizado ou visionário — cada uma dá um bônus). Os moradores, clientes e funcionários também são homens e mulheres.
 2. **Empresa:** 13 tipos de negócio — tecnologia, alimentação, lanchonete, moda, beleza, barbearia, pet shop, academia, educação, comércio, assistência técnica, serviços e entretenimento — com nome, produto, slogan, descrição e diferencial. O **assistente de ideias** sugere cada campo (ou preenche todos de uma vez) sem usar internet.
 3. **Escritório inicial:** mesa com computador, cadeira, porta, janelas, decoração e os primeiros móveis do seu tipo de negócio (fogão e mesa para restaurante, chapa para lanchonete, cadeira de barbeiro, banho e tosa, esteiras de academia, bancada de reparos…).
 4. **Cidade-sede:** qualquer uma das 55 cidades do mapa — a sugerida é Canaã dos Carajás (PA), com Parauapebas e Marabá ao lado (populações do Censo 2022). Ela define o seu estado e a sua região (onde as filiais liberam primeiro).
@@ -51,7 +51,7 @@ A pasta `dist/` é um site estático: pode ser publicada no GitHub Pages, Netlif
 - **Você trabalha:** no computador (melhora o produto), no balcão (melhora o atendimento) ou na produção.
 - **Computador da empresa:** o sistema de gestão com painel, consultor, mercado, campanhas, vendas, produto e preço, equipe, mapa do Brasil, finanças e conquistas.
 - **Desafio do mês:** a partir do 2º mês, uma meta nova (clientes, faturamento, lucro, satisfação ou seguidores) calibrada pelo mês anterior, com prêmio em dinheiro e reputação.
-- **Consultor da empresa:** no painel do computador, analisa os números e simula dezenas de decisões nos próximos 3 meses (campanhas em cada canal, contratações, preço, móveis, ampliação, pausar campanhas ruins, quitar dívidas). Mostra o que é urgente, as melhores oportunidades com o ganho estimado e dicas do dia, cada uma com um botão para agir. Tudo calculado no navegador, sem serviço externo.
+- **Consultor da empresa (fácil e normal):** no painel do computador, analisa os números e simula dezenas de decisões nos próximos 3 meses (campanhas em cada canal, contratações, preço, móveis, ampliação, pausar campanhas ruins, quitar dívidas). Mostra o que é urgente, as melhores oportunidades com o ganho estimado e dicas do dia, cada uma com um botão para agir. Tudo calculado no navegador, sem serviço externo.
 - **Fechamento:** às 18h sai o **cupom do caixa**, linha por linha: vendas, mercadoria, salários, aluguel, marketing, impostos e juros, o resultado do dia, as vendas perdidas por falta de capacidade e o resultado do mês até ali. A cada 10 dias o mês fecha com um **relatório educativo**.
 - **Dinheiro na mão:** cada venda faz som de moedas, cada gasto aparece como "−R$" subindo do saldo, e o caixa pisca em vermelho quando só cobre poucos dias de despesas. Clicar no saldo abre o **extrato da empresa**: caixa, aplicação, dívidas, fôlego do caixa (quantos dias ele aguenta sem vendas), entradas e saídas do mês e todas as últimas movimentações com o motivo. Os sons podem ser desligados no próprio extrato.
 
@@ -71,7 +71,10 @@ A pasta `dist/` é um site estático: pode ser publicada no GitHub Pages, Netlif
 - **Dívida ativa:** pendência fiscal que fica 2 meses sem pagar é bloqueada pela Justiça direto no caixa da empresa.
 - **Mais difícil:** a inflação sobe custos e preços do mercado todo mês, os impostos começam em 8%, os clientes ficam mais exigentes e os concorrentes reagem quando a empresa cresce.
 - **Cidade:** saia pela porta para o bairro: banco (empréstimos), gráfica (panfletos), agência criativa, loja de móveis, imobiliária e, mais tarde, centro de eventos, centro empresarial, filiais, outdoor e a torre da empresa. A sede cresce em andares com a empresa.
-- **Cidade em 3D:** a rua é em 3D, com câmera em terceira pessoa: avenida com lojas de fachada, calçadas, faixas de pedestres, carros, pedestres, bairros, galpões, serra ao fundo, ciclo de dia e noite (janelas e postes acendem) e chuva. É uma representação **aproximada e fictícia** de uma cidade média do sudeste do Pará. Sem aceleração de vídeo a cidade volta para o 2D; `?cidade=2d` ou `?cidade=3d` no endereço força um dos dois.
+- **Escritório em 3D:** a loja é em 3D, em terceira pessoa, com as mesmas regras do 2D: fachada de vidro com porta, toldo e letreiro, os móveis do catálogo em 3D, clientes que olham, sentam, fazem fila e pagam, funcionários nos postos, visitantes de eventos, modo construir (fantasma verde ou vermelho na grade) e organizar, trabalho na mesa e no balcão, dia e noite, e a rua com carros e pedestres. As paredes do lado da câmera abaixam, como numa maquete. O espaço cresce a cada ampliação.
+- **Elevador:** depois de ampliar para a **Sede própria** (prédio com andares), o catálogo libera o elevador (acessibilidade: +satisfação e +conversão). Clientes sobem aos andares de cima e o jogador pode andar de elevador.
+- **Dinheiro realista:** cada cliente que entra na loja paga o valor real de uma compra (preço do produto × itens). As vendas que não cabem na loja chegam em lotes ao longo do dia como **pedidos online, por entrega e nas filiais**, com a quantidade de pedidos e o valor certos. A soma bate com o fechamento do dia.
+- **Cidade em 3D:** a rua é em 3D, com câmera em terceira pessoa: avenida com lojas de fachada, calçadas, faixas de pedestres, carros, pedestres, bairros, galpões, serra ao fundo, ciclo de dia e noite (janelas e postes acendem) e chuva. É uma representação **aproximada e fictícia** de uma cidade média do sudeste do Pará. Sem aceleração de vídeo o jogo volta para o 2D; `?modo=2d` ou `?modo=3d` no endereço força um dos dois.
 
 ### Eventos
 
@@ -115,7 +118,7 @@ O material de apoio sobre Marketing Digital continua em [`public/aula.html`](pub
 src/
   game/         regras: dados, simulação diária, móveis, missões, eventos, conquistas, pontuação e ações
   world/        motor 2D (Phaser): cenas do escritório e da cidade, personagens, relógio, arte gerada em canvas
-  world3d/      cidade 3D (Three.js): planta da cidade, modelos e texturas gerados no código, câmera e pedestres
+  world3d/      mundo 3D (Three.js): escritório e cidade, móveis, pessoas, modelos e texturas gerados no código
   state/        estado compartilhado entre o jogo 2D e a interface, salvamento automático e avisos
   screens/      tela inicial, criação de personagem e empresa, HUD, barra de ferramentas, janelas e relatório final
   components/   componentes visuais (logotipo, gráficos, painéis, modais)

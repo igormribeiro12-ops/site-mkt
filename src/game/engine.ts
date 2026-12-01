@@ -743,6 +743,7 @@ export function buyFurniture(state: GameState, type: string, x: number, y: numbe
   if (!def || type === 'mesa_fundador') return { ok: false, error: 'Item indisponível.' };
   if (def.segments !== 'all' && !def.segments.includes(state.company.segment)) return { ok: false, error: 'Esse item não combina com o seu negócio.' };
   if (!isUnlocked(state, def.missionUnlock)) return { ok: false, error: 'Conclua mais missões para liberar este item.' };
+  if (def.minInfra !== undefined && state.infraLevel < def.minInfra) return { ok: false, error: `Amplie o espaço (${INFRA[def.minInfra].label}) para instalar este item.` };
   const check = canPlace(state.world.furniture, state.infraLevel, type, x, y);
   if (!check.ok) return { ok: false, error: check.reason ?? 'Não cabe aqui.' };
   const err = spend(state, def.price);

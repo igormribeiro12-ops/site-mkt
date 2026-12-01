@@ -20,7 +20,7 @@ import { T } from '../art/furnitureArt';
 import { EV, bus } from '../bus';
 import { sfx } from '../sound';
 import { CLOSE, isBusinessHours, lightingAt } from '../clock';
-import { planCustomers } from '../customerPlan';
+import { dueSales, planCustomers, salesBatchLabel } from '../customerPlan';
 import { remainingDayFraction, tickClock } from '../dayCycle';
 import { Actor, type Dir, type Point } from '../entities/Actor';
 import { pointerBlocked } from './OfficeScene';
@@ -185,6 +185,12 @@ export class CityScene extends Phaser.Scene {
       this.schedule = [];
     }
     if (tick.opened) this.planDay(1);
+    for (const b of dueSales(uiStore.get().minute)) {
+      // pedidos online, entregas e filiais: entram no caixa sem aparecer andando
+      patchUi({ pendingRevenue: uiStore.get().pendingRevenue + b.amount });
+      this.floatText(this.player.x, this.player.y - 96, salesBatchLabel(this.state, b), '#fde047');
+      sfx.sale(b.amount);
+    }
     this.updatePlayer(dt);
     this.updateWalkers(dt, speed);
     this.updateVisitor();

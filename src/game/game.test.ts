@@ -268,6 +268,16 @@ describe('tipos de negócio, móveis e ideias', () => {
     expect(bought.ok).toBe(true);
   });
 
+  it('o elevador só pode ser instalado quando a empresa amplia para um prédio de andares', () => {
+    const g = { ...createGame(draft('beleza'), 3), cash: 50_000 };
+    const before = buyFurniture(g, 'elevador', 0, 3);
+    expect(before.ok).toBe(false);
+    if (!before.ok) expect(before.error).toMatch(/Amplie o espaço/);
+    const after = buyFurniture({ ...g, infraLevel: 2 }, 'elevador', 0, 3);
+    expect(after.ok).toBe(true);
+    if (after.ok) expect(after.state.world.furniture.some((f) => f.type === 'elevador')).toBe(true);
+  });
+
   it.each(SEGMENTS.map((s) => s.id))('%s: o assistente sugere nome, produto, slogan, descrição e diferencial', (segment) => {
     const rnd = rngFor(7, 1, 1);
     expect(suggestNames(segment, 'Ana', 'feminino', 4, rnd).length).toBeGreaterThanOrEqual(3);
